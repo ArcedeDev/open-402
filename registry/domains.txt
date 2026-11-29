@@ -18790,7 +18790,7 @@ open-rails-data-agent.shablony-pro.workers.dev | unclaimed | submit | 2026-11-10
 
 169.58.20.0.sslip.io | unclaimed | onchain-x402 | 2026-11-14
 aegisaudit.org | unclaimed | onchain-x402 | 2026-11-14
-agent-evidence-extractor.defcronyke.workers.dev | unclaimed | onchain-x402 | 2026-11-14
+agent-evidence-extractor.defcronyke.workers.dev | verified | onchain-x402 | 2026-11-14
 agentapimarket.com | unclaimed | onchain-x402 | 2026-11-14
 ai-singualliance.com | unclaimed | onchain-x402 | 2026-11-14
 altlo-37-255-229-96.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-11-14
