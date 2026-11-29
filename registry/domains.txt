@@ -1,7 +1,7 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 20157
-# Total endpoints: 16219
+# Total domains: 20228
+# Total endpoints: 16216
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
 lowpaymentfee.com | unclaimed | 402index | 2026-03-23
@@ -6609,7 +6609,7 @@ economic-agent-369.freysa.dev | unclaimed | onchain-x402 | 2026-08-24
 fae0097a2d474e.lhr.life | unclaimed | onchain-x402 | 2026-08-24
 meld402.vercel.app | unclaimed | onchain-x402 | 2026-08-24
 onchain-toolkit.bowling-anthony.workers.dev | unclaimed | onchain-x402 | 2026-08-24
-openrelay.hggfffdfy687.workers.dev | verified | onchain-x402 | 2026-08-24
+openrelay.hggfffdfy687.workers.dev | unclaimed | onchain-x402 | 2026-08-24
 route-catalog.krimskrams.xyz | unclaimed | onchain-x402 | 2026-08-24
 salt19-agent-utility-grid.salt19-llc.workers.dev | unclaimed | onchain-x402 | 2026-08-24
 signals.edge.report | unclaimed | onchain-x402 | 2026-08-24
@@ -6634,7 +6634,7 @@ x402.billionaireorder.com | unclaimed | onchain-x402 | 2026-08-24
 8416d155e9d77e.lhr.life | unclaimed | onchain-x402 | 2026-08-25
 8917105331287e.lhr.life | unclaimed | onchain-x402 | 2026-08-25
 9f2b3e3ca5fc8e.lhr.life | unclaimed | onchain-x402 | 2026-08-25
-agjob.up.railway.app | verified | onchain-x402 | 2026-08-25
+agjob.up.railway.app | unclaimed | onchain-x402 | 2026-08-25
 api.17711.xyz | unclaimed | onchain-x402 | 2026-08-25
 api.x402-hosting.com | unclaimed | onchain-x402 | 2026-08-25
 arispay-x402-demo-production.up.railway.app | unclaimed | onchain-x402 | 2026-08-25
@@ -6651,7 +6651,7 @@ enso-signal-api-v2.vercel.app | unclaimed | onchain-x402 | 2026-08-25
 envoyreach.com | unclaimed | onchain-x402 | 2026-08-25
 f84d3a41229a55.lhr.life | unclaimed | onchain-x402 | 2026-08-25
 feed-reader.bowling-anthony.workers.dev | unclaimed | onchain-x402 | 2026-08-25
-gambit.barrioenergy.com | verified | onchain-x402 | 2026-08-25
+gambit.barrioenergy.com | unclaimed | onchain-x402 | 2026-08-25
 geodata-api-v2.vercel.app | unclaimed | onchain-x402 | 2026-08-25
 hardwarehunter.io | unclaimed | onchain-x402 | 2026-08-25
 heiekc-ip-209-115-177-214.tunnelmole.net | unclaimed | onchain-x402 | 2026-08-25
@@ -6662,13 +6662,13 @@ kweucg-ip-209-115-177-214.tunnelmole.net | unclaimed | onchain-x402 | 2026-08-25
 nexus-x402-ff2a.onrender.com | unclaimed | onchain-x402 | 2026-08-25
 operator-zero-m4h-tester.lukepratermusic.workers.dev | verified | onchain-x402 | 2026-08-25
 outfight.lol | unclaimed | onchain-x402 | 2026-08-25
-pathmint.edge.report | verified | onchain-x402 | 2026-08-25
+pathmint.edge.report | unclaimed | onchain-x402 | 2026-08-25
 powerboy856-x402-tools.cesarsr1420.chatgpt.site | unclaimed | onchain-x402 | 2026-08-25
 search.cyberwarex.com | unclaimed | onchain-x402 | 2026-08-25
 seo.cyberwarex.com | unclaimed | onchain-x402 | 2026-08-25
 speecship.com | unclaimed | onchain-x402 | 2026-08-25
 stride-shawl-affront.ngrok-free.dev | unclaimed | onchain-x402 | 2026-08-25
-tryx402.app | verified | onchain-x402 | 2026-08-25
+tryx402.app | unclaimed | onchain-x402 | 2026-08-25
 tryx402.fly.dev | unclaimed | onchain-x402 | 2026-08-25
 validate.cyberwarex.com | unclaimed | onchain-x402 | 2026-08-25
 video.cyberwarex.com | unclaimed | onchain-x402 | 2026-08-25
@@ -7735,7 +7735,7 @@ aside-smoke-karaoke-instrument.trycloudflare.com | unclaimed | onchain-x402 | 20
 assex-159-89-4-32.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-09-20
 astra-human-preference-oracle.neik420.chatgpt.site | unclaimed | onchain-x402 | 2026-09-20
 astra-openapi-contract-diff-a11e.rollout.click | unclaimed | onchain-x402 | 2026-09-20
-atlas-probability-api-production.up.railway.app | verified | onchain-x402 | 2026-09-20
+atlas-probability-api-production.up.railway.app | unclaimed | onchain-x402 | 2026-09-20
 attention-allocation-api.johntaylor1online.workers.dev | unclaimed | onchain-x402 | 2026-09-20
 auditgate.thor4000bot.workers.dev | unclaimed | onchain-x402 | 2026-09-20
 ausca.com | unclaimed | onchain-x402 | 2026-09-20
@@ -7993,7 +7993,7 @@ clinic.sapthumbprint.com | unclaimed | onchain-x402 | 2026-09-20
 cloudmaxi0x.com | unclaimed | onchain-x402 | 2026-09-20
 cnpsi-159-89-4-32.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-09-20
 codex-repo-first-run.nikliolios.workers.dev | unclaimed | onchain-x402 | 2026-09-20
-cognilode.com | verified | onchain-x402 | 2026-09-20
+cognilode.com | unclaimed | onchain-x402 | 2026-09-20
 cole-deadline-tab-simplified.trycloudflare.com | unclaimed | onchain-l402 | 2026-09-20
 compliance.fluxkit.site | unclaimed | onchain-x402 | 2026-09-20
 configure-flip-childhood-widely.trycloudflare.com | unclaimed | onchain-x402 | 2026-09-20
@@ -8637,7 +8637,7 @@ proof.arakelproof.space | unclaimed | onchain-x402 | 2026-09-20
 proof.filinglane.dev | unclaimed | onchain-x402 | 2026-09-20
 proof.platoskallipolis.com | unclaimed | onchain-x402 | 2026-09-20
 proofpulse-api.rvernick05.workers.dev | unclaimed | onchain-x402 | 2026-09-20
-proofwork-codex-0902.ophl.link | verified | onchain-x402 | 2026-09-20
+proofwork-codex-0902.ophl.link | unclaimed | onchain-x402 | 2026-09-20
 property-change-x402-production.up.railway.app | unclaimed | onchain-x402 | 2026-09-20
 providersignal.com | unclaimed | onchain-x402 | 2026-09-20
 prwws-159-89-4-32.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-09-20
@@ -10990,7 +10990,7 @@ bbsmw-159-89-4-32.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-09-30
 bdd4e8304d66de.lhr.life | unclaimed | onchain-x402 | 2026-09-30
 bjuuh-159-89-4-32.free.pinggy.net | unclaimed | onchain-x402 | 2026-09-30
 bmprp-159-89-4-32.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-09-30
-bounty-engineer-x402-prod.onrender.com | verified | onchain-x402 | 2026-09-30
+bounty-engineer-x402-prod.onrender.com | unclaimed | onchain-x402 | 2026-09-30
 browser-worker-v2-production.up.railway.app | unclaimed | onchain-x402 | 2026-09-30
 c09438f8ed8794.lhr.life | unclaimed | onchain-x402 | 2026-09-30
 c22da1a810ae0b.lhr.life | unclaimed | onchain-x402 | 2026-09-30
@@ -11519,7 +11519,7 @@ b970cccef9772c.lhr.life | unclaimed | onchain-x402 | 2026-10-02
 bb7185c5ecd3d2.lhr.life | unclaimed | onchain-x402 | 2026-10-02
 bcb61656a37990.lhr.life | unclaimed | onchain-x402 | 2026-10-02
 bkpbv-159-89-4-32.free.pinggy.net | unclaimed | onchain-x402 | 2026-10-02
-blinka-machine-mouths.netlify.app | verified | onchain-x402 | 2026-10-02
+blinka-machine-mouths.netlify.app | unclaimed | onchain-x402 | 2026-10-02
 bonafido.cybermax-tools.workers.dev | unclaimed | onchain-x402 | 2026-10-02
 bpziu-159-89-4-32.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-10-02
 c086a85e299202.lhr.life | unclaimed | onchain-x402 | 2026-10-02
@@ -12917,7 +12917,7 @@ wqtgn-159-89-4-32.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-10-07
 x402.telnyx.com | unclaimed | onchain-x402 | 2026-10-07
 zeroclick.keenable.ai | unclaimed | onchain-x402 | 2026-10-07
 zeropin.pay.zeroclick.io | unclaimed | onchain-x402 | 2026-10-07
-79-108-224-31.sslip.io | verified | submit | 2026-10-07
+79-108-224-31.sslip.io | unclaimed | submit | 2026-10-07
 agi.agenttoolbox2026.workers.dev | unclaimed | self | 2026-10-07
 tokensafe.x402api.workers.dev | unclaimed | self | 2026-10-06
 railaudit.x402api.workers.dev | unclaimed | self | 2026-10-06
@@ -20222,3 +20222,75 @@ yhuan-183-241-86-122.free.pinggy.net | unclaimed | onchain-mpp | 2026-11-28
 ypvhe-183-241-86-122.run.pinggy-free.link | unclaimed | onchain-mpp | 2026-11-28
 yxauq-183-241-86-122.run.pinggy-free.link | unclaimed | onchain-mpp | 2026-11-28
 zeroverify.duckdns.org | unclaimed | onchain-x402 | 2026-11-28
+
+agent-bounty-feed.dailydollar.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+agentbook.run402.com | unclaimed | onchain-x402 | 2026-11-29
+agentguard-x402-mcp.onrender.com | unclaimed | onchain-x402 | 2026-11-29
+agentx402.fyi | unclaimed | onchain-x402 | 2026-11-29
+api.earntao.page | unclaimed | onchain-x402 | 2026-11-29
+api.forandelivery.com | unclaimed | onchain-x402 | 2026-11-29
+api.gemcur.com | unclaimed | onchain-x402 | 2026-11-29
+api.sentinelfleet.tech | unclaimed | onchain-x402 | 2026-11-29
+bill4-agent-tools.run402.com | unclaimed | onchain-x402 | 2026-11-29
+bits-wires-odds-talent.trycloudflare.com | unclaimed | onchain-x402 | 2026-11-29
+canada-pulse.run402.com | unclaimed | onchain-x402 | 2026-11-29
+caniape.com | unclaimed | onchain-x402 | 2026-11-29
+carrier-risk-agent.web.app | unclaimed | onchain-x402 | 2026-11-29
+cipherhouse-x402-api.pages.dev | unclaimed | onchain-x402 | 2026-11-29
+cleanmd.airecommend.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+cleanqr.airecommend.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+clearmd.clearmd.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+clia.amacunia.fr | unclaimed | onchain-x402 | 2026-11-29
+cow-order-evidence-x402.worker.beacon.host | unclaimed | onchain-x402 | 2026-11-29
+craw.inxassets.site | unclaimed | onchain-x402 | 2026-11-29
+data.intel.rallylive.ca | unclaimed | onchain-x402 | 2026-11-29
+drunk-grok.run402.com | unclaimed | onchain-x402 | 2026-11-29
+ebgxw-183-241-86-122.free.pinggy.net | unclaimed | onchain-x402 | 2026-11-29
+email-check.restockalarm.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+fair-draw.run402.com | unclaimed | onchain-x402 | 2026-11-29
+flapjaxcheck.shares.zrok.io | unclaimed | onchain-x402 | 2026-11-29
+fomo-booth.run402.com | unclaimed | onchain-x402 | 2026-11-29
+geo-audit-x402.vojtech-digital.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+geomacro.live | unclaimed | onchain-x402 | 2026-11-29
+gvkxr-183-241-86-122.free.pinggy.net | unclaimed | onchain-x402 | 2026-11-29
+igneos.systems | unclaimed | onchain-x402 | 2026-11-29
+json-tool.restockalarm.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+kpx-grid-x402.onrender.com | unclaimed | onchain-x402 | 2026-11-29
+machine-utility-foundry.meritoriousmatrix00.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+macrowright.run402.com | unclaimed | onchain-x402 | 2026-11-29
+maps.forandelivery.com | unclaimed | onchain-x402 | 2026-11-29
+mcp.cryptovault.co.uk | unclaimed | onchain-x402 | 2026-11-29
+neon-edge-evm-verdict.evm-verdict.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+nonpalpable-unvigilantly-may.ngrok-free.dev | unclaimed | onchain-x402 | 2026-11-29
+nora-check-srt.netlify.app | unclaimed | onchain-x402 | 2026-11-29
+npdes.amacunia.fr | unclaimed | onchain-x402 | 2026-11-29
+passing-beggar.94.72.112.144.sslip.io | unclaimed | onchain-x402 | 2026-11-29
+paymentbots.org | unclaimed | onchain-x402 | 2026-11-29
+penny-link-preview.netlify.app | unclaimed | onchain-x402 | 2026-11-29
+presign.scriptmasterlabs.com | unclaimed | onchain-x402 | 2026-11-29
+prix-necklace-though-fails.trycloudflare.com | unclaimed | onchain-x402 | 2026-11-29
+qr-gen.restockalarm.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+raft-yelling-bucktooth.ngrok-free.dev | unclaimed | onchain-x402 | 2026-11-29
+ragkit.airecommend.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+receipt-notary.run402.com | unclaimed | onchain-x402 | 2026-11-29
+regret-registry.run402.com | unclaimed | onchain-x402 | 2026-11-29
+safe-read.run402.com | unclaimed | onchain-x402 | 2026-11-29
+sage-x402-tools.sage-ibis.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+siroagent.com | unclaimed | onchain-x402 | 2026-11-29
+somerset-wing-admitted-contributing.trycloudflare.com | unclaimed | onchain-x402 | 2026-11-29
+tapeout-state-report.pages.dev | unclaimed | onchain-x402 | 2026-11-29
+the-button.run402.com | unclaimed | onchain-x402 | 2026-11-29
+the-throne.run402.com | unclaimed | onchain-x402 | 2026-11-29
+tolsey.xyz | unclaimed | onchain-x402 | 2026-11-29
+trust-center-data.synergetic.solutions | unclaimed | onchain-x402 | 2026-11-29
+uiswh-183-241-86-122.free.pinggy.net | unclaimed | onchain-x402 | 2026-11-29
+url-meta.restockalarm.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+waitlist-for-nothing.run402.com | unclaimed | onchain-x402 | 2026-11-29
+wallet-roast.run402.com | unclaimed | onchain-x402 | 2026-11-29
+web-md.restockalarm.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+x402-validate-vs-discovery.fmf-x402.workers.dev | unclaimed | onchain-mpp | 2026-11-29
+x402.qodn.site | unclaimed | onchain-x402 | 2026-11-29
+younanix-x402.younanixai.workers.dev | unclaimed | onchain-x402 | 2026-11-29
+zero-club.run402.com | unclaimed | onchain-x402 | 2026-11-29
+zozot-183-241-86-122.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-11-29
+zyncd.app | unclaimed | onchain-x402 | 2026-11-29
