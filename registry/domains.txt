@@ -1,7 +1,7 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 20228
-# Total endpoints: 16216
+# Total domains: 20268
+# Total endpoints: 16223
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
 lowpaymentfee.com | unclaimed | 402index | 2026-03-23
@@ -8895,7 +8895,7 @@ socseal.xyz | unclaimed | onchain-x402 | 2026-09-20
 jmt-x402-proxy.jmthomasofficial.workers.dev | unclaimed | self | 2026-09-20
 doubao.glorialiuliu1.workers.dev | verified | submit | 2026-09-20
 sigtap-mcp.sigtap.workers.dev | unclaimed | self | 2026-09-20
-qa.honeygate.app | unclaimed | self | 2026-09-24
+qa.honeygate.app | verified | self | 2026-09-24
 extract.paypercall.dev | verified | self | 2026-09-25
 
 0005920107d79f.lhr.life | unclaimed | onchain-x402 | 2026-09-28
@@ -18790,7 +18790,7 @@ open-rails-data-agent.shablony-pro.workers.dev | unclaimed | submit | 2026-11-10
 
 169.58.20.0.sslip.io | unclaimed | onchain-x402 | 2026-11-14
 aegisaudit.org | unclaimed | onchain-x402 | 2026-11-14
-agent-evidence-extractor.defcronyke.workers.dev | unclaimed | onchain-x402 | 2026-11-14
+agent-evidence-extractor.defcronyke.workers.dev | verified | onchain-x402 | 2026-11-14
 agentapimarket.com | unclaimed | onchain-x402 | 2026-11-14
 ai-singualliance.com | unclaimed | onchain-x402 | 2026-11-14
 altlo-37-255-229-96.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-11-14
@@ -20294,3 +20294,44 @@ younanix-x402.younanixai.workers.dev | unclaimed | onchain-x402 | 2026-11-29
 zero-club.run402.com | unclaimed | onchain-x402 | 2026-11-29
 zozot-183-241-86-122.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-11-29
 zyncd.app | unclaimed | onchain-x402 | 2026-11-29
+
+agora.ezealfa.workers.dev | unclaimed | onchain-x402 | 2026-11-30
+api.axelviq.com | unclaimed | onchain-x402 | 2026-11-30
+api.call402.dev | unclaimed | onchain-x402 | 2026-11-30
+api.findata-x402.com | unclaimed | onchain-x402 | 2026-11-30
+api.highlnd-intel.group | unclaimed | onchain-x402 | 2026-11-30
+api.seidlerweb.de | unclaimed | onchain-x402 | 2026-11-30
+api.solodyssey.io | unclaimed | onchain-x402 | 2026-11-30
+autonomous-income-ai-v52.chokoofficiel69.workers.dev | unclaimed | onchain-x402 | 2026-11-30
+base-calldata-api.carniceria-sintetica.chatgpt.site | unclaimed | onchain-x402 | 2026-11-30
+benjiworks-base-pairs.vercel.app | unclaimed | onchain-x402 | 2026-11-30
+benjiworks-render.vercel.app | unclaimed | onchain-x402 | 2026-11-30
+cjtp5a56snfsuwpmbljigbs57e.srv.us | unclaimed | onchain-x402 | 2026-11-30
+ckg-agent-services.fly.dev | unclaimed | onchain-x402 | 2026-11-30
+desktop-qhfct7m.tail0b6939.ts.net | unclaimed | onchain-x402 | 2026-11-30
+extract.sentinelintel.org | unclaimed | onchain-x402 | 2026-11-30
+fable-drop-nine.vercel.app | unclaimed | onchain-x402 | 2026-11-30
+fastgpu.co | unclaimed | onchain-x402 | 2026-11-30
+fileforge.niux12345.com | unclaimed | onchain-x402 | 2026-11-30
+findata-x402.com | unclaimed | onchain-x402 | 2026-11-30
+guardian.sentinelfleet.tech | unclaimed | onchain-x402 | 2026-11-30
+health-evidence-x402.onrender.com | unclaimed | onchain-x402 | 2026-11-30
+kirill-x402-api-hub.srbrkirill.workers.dev | unclaimed | onchain-x402 | 2026-11-30
+kr-businessday.duriancpy.workers.dev | unclaimed | onchain-x402 | 2026-11-30
+novacraft-x402-api-981337528602.us-central1.run.app | unclaimed | onchain-x402 | 2026-11-30
+reconcile-desk-api.young-lily-6569.chatgpt.site | unclaimed | onchain-x402 | 2026-11-30
+relay.sinovo.work | unclaimed | onchain-x402 | 2026-11-30
+sagex402.xyz | unclaimed | onchain-x402 | 2026-11-30
+state-api-production-448fda0a.up.railway.app | unclaimed | onchain-x402 | 2026-11-30
+strawberryking.synology.me | unclaimed | onchain-x402 | 2026-11-30
+travel-check-x402.onrender.com | unclaimed | onchain-x402 | 2026-11-30
+uk-business-check-x402.onrender.com | unclaimed | onchain-x402 | 2026-11-30
+uk-postcode-x402.onrender.com | unclaimed | onchain-x402 | 2026-11-30
+uk-vehicle-check-x402.onrender.com | unclaimed | onchain-x402 | 2026-11-30
+wallet-intel.rdxdata.xyz | unclaimed | onchain-x402 | 2026-11-30
+webdata.restockalarm.workers.dev | unclaimed | onchain-x402 | 2026-11-30
+x402-agents.anicca-ai.workers.dev | unclaimed | onchain-x402 | 2026-11-30
+x402-ato-launchpad.vercel.app | unclaimed | onchain-x402 | 2026-11-30
+x402-crypto-price.x402-crypto-price.workers.dev | unclaimed | onchain-x402 | 2026-11-30
+x402-gateway.grokrepay.workers.dev | unclaimed | onchain-x402 | 2026-11-30
+yield-scan-x402-production.rushabhdabhi404.workers.dev | unclaimed | onchain-x402 | 2026-11-30
