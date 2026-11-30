@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_PROBES_PER_AUTHOR, MAX_RETRIES, RETRY_AFTER_MS, runIntake, type Evidence, type IntakeDeps, type IssueComment, type PullRequest } from "./intake-listings.ts";
+import { MAX_PROBES_PER_AUTHOR, MAX_RETRIES, RETRY_AFTER_MS, crawlWorkflowActive, runIntake, type Evidence, type IntakeDeps, type IssueComment, type PullRequest } from "./intake-listings.ts";
 import { parseDomainsTxt } from "./lib/registry-utils.ts";
 import type { PullRequestFile } from "./lib/listing-intake.ts";
 
@@ -88,6 +88,49 @@ test("nothing lands while the nightly crawl is running", async () => {
   assert.deepEqual(w.committed, []);
   assert.deepEqual(w.effects, []);
   assert.equal(s.deferred, 1);
+});
+
+const staleCrawl = {
+  id: 36387330974, status: "queued", created_at: "2026-09-28T06:36:39Z",
+  run_started_at: "2026-09-28T06:36:39Z", updated_at: "2026-09-28T06:36:39Z",
+};
+const noCrawls = { total_count: 0, workflow_runs: [] };
+
+test("the expired queued crawl does not prevent intake but an in-progress crawl always does", async () => {
+  const queued = { total_count: 1, workflow_runs: [staleCrawl] };
+  const requests: string[] = [];
+  assert.equal(await crawlWorkflowActive(async (path) => {
+    requests.push(path);
+    return path.includes("status=queued") ? queued : noCrawls;
+  }, NOW), false);
+  assert.deepEqual(requests, [
+    "/actions/workflows/nightly-crawl.yml/runs?status=queued&per_page=100",
+    "/actions/workflows/nightly-crawl.yml/runs?status=in_progress&per_page=1",
+  ]);
+  assert.equal(await crawlWorkflowActive(async (path) => path.includes("status=queued") ? queued : {
+    total_count: 1, workflow_runs: [{ ...staleCrawl, status: "in_progress" }],
+  }, NOW), true);
+});
+
+test("a current queue entry, recent rerun or unreadable age still defers intake", async () => {
+  const recent = new Date(NOW).toISOString();
+  for (const run of [
+    { ...staleCrawl, created_at: recent, run_started_at: recent, updated_at: recent },
+    { ...staleCrawl, run_started_at: recent },
+    { ...staleCrawl, updated_at: recent },
+    { ...staleCrawl, run_started_at: null },
+    { ...staleCrawl, updated_at: "unknown" },
+  ]) {
+    assert.equal(await crawlWorkflowActive(async () => ({ total_count: 1, workflow_runs: [run] }), NOW), true);
+  }
+});
+
+test("defers when the queue is incomplete or beyond a single page", async () => {
+  const partial = { total_count: 1, workflow_runs: [] };
+  const oversized = { total_count: 101, workflow_runs: Array(100).fill(staleCrawl) };
+  for (const result of [partial, oversized]) {
+    assert.equal(await crawlWorkflowActive(async () => result, NOW), true);
+  }
 });
 
 test("a final review marker for the current head skips the PR; a new push re-checks it", async () => {
