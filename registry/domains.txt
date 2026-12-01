@@ -20335,3 +20335,4 @@ x402-ato-launchpad.vercel.app | unclaimed | onchain-x402 | 2026-11-30
 x402-crypto-price.x402-crypto-price.workers.dev | unclaimed | onchain-x402 | 2026-11-30
 x402-gateway.grokrepay.workers.dev | unclaimed | onchain-x402 | 2026-11-30
 yield-scan-x402-production.rushabhdabhi404.workers.dev | unclaimed | onchain-x402 | 2026-11-30
+gptenv-x402-catalog.defcronyke.workers.dev | verified | self | 2026-12-01
