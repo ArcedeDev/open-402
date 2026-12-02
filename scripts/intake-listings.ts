@@ -48,6 +48,9 @@ const REVIEW_LABEL = "needs-review";
 const HOLD_LABEL = "hold";
 const BOT_LOGIN = "github-actions[bot]";
 const CRAWL_WORKFLOW = "nightly-crawl.yml";
+const CRAWL_RUN_PAGE_SIZE = 100;
+// Workflow run time includes waiting and approval: https://docs.github.com/en/actions/reference/limits
+const MAX_WORKFLOW_AGE_MS = 35 * 24 * 60 * 60_000;
 
 export interface PullRequest {
   number: number;
@@ -288,6 +291,34 @@ export async function liveEvidence(entry: DomainEntry): Promise<Evidence> {
   };
 }
 
+interface CrawlRunsPage {
+  total_count: number;
+  workflow_runs: {
+    status: string;
+    created_at: string;
+    run_started_at?: string | null;
+    updated_at: string;
+  }[];
+}
+
+export async function crawlWorkflowActive(readRuns: (path: string) => Promise<CrawlRunsPage>, now: number): Promise<boolean> {
+  const path = `/actions/workflows/${CRAWL_WORKFLOW}/runs`;
+  const cutoff = now - MAX_WORKFLOW_AGE_MS;
+  const queued = await readRuns(`${path}?status=queued&per_page=${CRAWL_RUN_PAGE_SIZE}`);
+  if (!Array.isArray(queued.workflow_runs)
+    || queued.workflow_runs.length !== queued.total_count
+    || queued.workflow_runs.length > CRAWL_RUN_PAGE_SIZE) return true;
+  for (const run of queued.workflow_runs) {
+    if (run?.status !== "queued") return true;
+    // A rerun keeps its old creation time. A fresh start or update still blocks the intake.
+    const timestamps = [run.created_at, run.run_started_at, run.updated_at];
+    if (!timestamps.every((value) => typeof value === "string" && Date.parse(value) < cutoff)) return true;
+  }
+  // Check running work last in case a crawl started while the queue was being read.
+  const running = await readRuns(`${path}?status=in_progress&per_page=1`);
+  return running.total_count !== 0 || !Array.isArray(running.workflow_runs) || running.workflow_runs.length !== 0;
+}
+
 function githubDeps(repo: string, token: string, registry: DomainEntry[]): IntakeDeps {
   const api = `https://api.github.com/repos/${repo}`;
   async function gh<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -322,13 +353,7 @@ function githubDeps(repo: string, token: string, registry: DomainEntry[]): Intak
     editComment: async (id, body) => { await gh(`/issues/comments/${id}`, { method: "PATCH", body: JSON.stringify({ body }) }); },
     addLabel: async (pr, label) => { await gh(`/issues/${pr}/labels`, { method: "POST", body: JSON.stringify({ labels: [label] }) }); },
     closePull: async (pr) => { await gh(`/pulls/${pr}`, { method: "PATCH", body: JSON.stringify({ state: "closed" }) }); },
-    crawlRunning: async () => {
-      for (const status of ["in_progress", "queued"]) {
-        const runs = await gh<{ total_count: number }>(`/actions/workflows/${CRAWL_WORKFLOW}/runs?status=${status}&per_page=1`);
-        if (runs.total_count > 0) return true;
-      }
-      return false;
-    },
+    crawlRunning: () => crawlWorkflowActive(gh, Date.now()),
     evidence: liveEvidence,
     commit: (text, rows) => githubCommitFilesAtomically([REGISTRY_PATH], text, (remote) => {
       const current = remote.get(REGISTRY_PATH)?.content;
