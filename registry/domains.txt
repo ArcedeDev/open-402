@@ -20572,3 +20572,4 @@ unlockcheck-al6bxcngia-ue.a.run.app | unclaimed | onchain-x402 | 2026-12-03
 web3map.ink | unclaimed | onchain-x402 | 2026-12-03
 wetter.halowerk.com | unclaimed | onchain-x402 | 2026-12-03
 x402.yyfhub.space | unclaimed | onchain-x402 | 2026-12-03
+tx.changefeed.dev | verified | self | 2026-12-03
