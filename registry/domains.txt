@@ -22065,3 +22065,9 @@ x402-api.cp0x.com | unclaimed | onchain-x402 | 2026-12-08
 x402.fored.id | unclaimed | onchain-x402 | 2026-12-08
 xjifo-183-241-86-122.run.pinggy-free.link | unclaimed | onchain-mpp | 2026-12-08
 ykhwe-183-241-86-122.free.pinggy.net | unclaimed | onchain-mpp | 2026-12-08
+
+mcp-taskmap.defcronyke.workers.dev | unclaimed | self | 2026-12-09
+ci-impact-plan.defcronyke.workers.dev | unclaimed | self | 2026-12-09
+incident-timeline.defcronyke.workers.dev | unclaimed | self | 2026-12-09
+x402-spend-guard.defcronyke.workers.dev | unclaimed | self | 2026-12-09
+ephemeral-linux-blueprint.defcronyke.workers.dev | unclaimed | self | 2026-12-09
