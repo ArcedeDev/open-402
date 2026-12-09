@@ -22557,3 +22557,4 @@ x402-feed.redomicspare.workers.dev | unclaimed | onchain-x402 | 2026-12-09
 x402-launch-kit-omega.vercel.app | unclaimed | onchain-x402 | 2026-12-09
 x402.ai-get.top | unclaimed | onchain-x402 | 2026-12-09
 x402.monis.dpdns.org | unclaimed | onchain-x402 | 2026-12-09
+safetocall.xyz | verified | self | 2026-12-09
