@@ -23,7 +23,24 @@ process.env.NANO_RPC_URL = "http://127.0.0.1:7076";
 process.env.NANO_RPC_BACKOFF_MS = "0";
 process.env.NANO_RPC_RETRIES = "1";
 
-interface Block { type: string; amount?: string; local_timestamp: string; confirmed?: string }
+interface Block { type: string; amount?: string; local_timestamp: string; confirmed?: string; legacy?: boolean }
+
+/**
+ * One history entry the way the node's `account_history` writes it (nano-node json_handler.cpp,
+ * history_visitor): with `raw`, a state block is type `state` with a `subtype` (a state open block is
+ * subtype `receive`) and a legacy block keeps its own type; without `raw`, change and epoch blocks
+ * give no entry at all and a legacy open is shown as `receive`. `null` means no entry.
+ */
+function historyEntry(block: Block, raw: boolean): Record<string, string> | null {
+  const kind = block.type;
+  if (raw) {
+    if (block.legacy) return { type: kind };
+    return { type: "state", subtype: kind === "open" ? "receive" : kind };
+  }
+  if (kind === "change" || kind === "epoch") return null;
+  return { type: kind === "open" ? "receive" : kind };
+}
+
 /** A chain: block i+1 has type blocks[i]; `confirmedHeight` bounds what the node calls confirmed. */
 function node(blocks: Block[], confirmedHeight = blocks.length, opts: { account?: string } = {}) {
   const calls: Array<Record<string, string>> = [];
@@ -37,10 +54,16 @@ function node(blocks: Block[], confirmedHeight = blocks.length, opts: { account?
     assert.equal(body.reverse, "true");
     const offset = Number(body.offset);
     const count = Number(body.count);
-    const history = blocks.slice(offset, offset + count).map((block, index) => ({
-      type: block.type, account: OTHER, amount: block.amount ?? "1", local_timestamp: block.local_timestamp,
-      height: String(offset + index + 1), hash: hash(offset + index + 1), confirmed: block.confirmed ?? "true",
-    }));
+    const history: Array<Record<string, string>> = [];
+    // As the node does: walk from height offset+1 and stop after `count` entries, skipping blocks that give none.
+    for (let i = offset; i < blocks.length && history.length < count; i++) {
+      const entry = historyEntry(blocks[i], body.raw === "true");
+      if (!entry) continue;
+      history.push({
+        ...entry, account: OTHER, amount: blocks[i].amount ?? "1", local_timestamp: blocks[i].local_timestamp,
+        height: String(i + 1), hash: hash(i + 1), confirmed: blocks[i].confirmed ?? "true",
+      });
+    }
     return reply({ account: body.account, history });
   };
   return { calls, fetchStub };
@@ -91,6 +114,50 @@ test("first scan counts only confirmed receive blocks and reports activity, not 
   assert.equal(r.lastTxHash, hash(3));
   assert.equal(r.lastScannedBlock, 4);
   assert.deepEqual(chain.calls.map((c) => [c.action, c.offset]), [["account_info", undefined], ["account_history", "0"]]);
+});
+
+test("a representative change or an epoch upgrade between receives does not stop the scan", async () => {
+  // A real node leaves change and epoch blocks out of a history read without `raw`, so the heights
+  // it returns skip (1, 4 here); the scan asks with `raw` and sees every block of the chain.
+  const chain = node([
+    { type: "open", local_timestamp: T0 },
+    { type: "change", local_timestamp: "1790104954" },
+    { type: "epoch", local_timestamp: "1790104990" },
+    { type: "receive", local_timestamp: T1 },
+    { type: "send", local_timestamp: "1790137700" },
+  ]);
+  const results = await verify(chain.fetchStub, [{ address: ADDRESS, lastScannedBlock: null }]);
+  const r = results.get(ADDRESS)!;
+  assert.equal(chain.calls.at(-1)!.raw, "true");
+  assert.deepEqual([r.scanComplete, r.scanError, r.verificationState], [true, undefined, "verified"]);
+  assert.equal(r.totalTransactions, 2);
+  assert.equal(r.firstTxTimestamp, iso(T0));
+  assert.equal(r.lastTxTimestamp, iso(T1));
+  assert.equal(r.lastTxHash, hash(4));
+  assert.equal(r.lastScannedBlock, 5);
+
+  // Next run, cursor on the change block: the rest of the chain is still read.
+  const later = await verify(node([
+    { type: "open", local_timestamp: T0 },
+    { type: "change", local_timestamp: "1790104954" },
+    { type: "receive", local_timestamp: T1 },
+  ]).fetchStub, [{
+    address: ADDRESS, lastScannedBlock: 1,
+    priorTotals: { totalTransactions: 1, totalVolumeUsdc: 0, firstTxTimestamp: iso(T0), lastTxTimestamp: iso(T0), lastTxHash: hash(1), firstVerifiedAt: iso(T0), lastVerifiedAt: iso(T0) },
+  }]);
+  const l = later.get(ADDRESS)!;
+  assert.deepEqual([l.scanComplete, l.totalTransactions, l.lastTxHash, l.lastScannedBlock], [true, 2, hash(3), 3]);
+});
+
+test("legacy open and receive blocks count; legacy send and change do not", async () => {
+  const chain = node([
+    { type: "open", local_timestamp: T0, legacy: true },
+    { type: "send", local_timestamp: "1790104954", legacy: true },
+    { type: "change", local_timestamp: "1790104990", legacy: true },
+    { type: "receive", local_timestamp: T1, legacy: true },
+  ]);
+  const r = (await verify(chain.fetchStub, [{ address: ADDRESS, lastScannedBlock: null }])).get(ADDRESS)!;
+  assert.deepEqual([r.scanComplete, r.totalTransactions, r.lastTxHash, r.lastScannedBlock], [true, 2, hash(4), 4]);
 });
 
 test("incremental scan starts at the cursor and adds to the prior totals", async () => {

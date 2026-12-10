@@ -13,9 +13,13 @@
  * because XNO is not priced here.
  *
  * Reads only. Two RPC actions: `account_info` (with `include_confirmed`, for the confirmation
- * height that bounds what is counted) and `account_history` (`reverse`, paged with `offset`, the
- * number of blocks already scanned, which is the cursor). Blocks above the confirmation height or
- * flagged unconfirmed are never counted.
+ * height that bounds what is counted) and `account_history` (`reverse` and `raw`, paged with
+ * `offset`, the number of blocks already scanned, which is the cursor). `raw` matters: without it
+ * the node leaves change and epoch blocks out of the history, so the heights it returns skip, and
+ * the strictly-next-block check below would stop every account that ever changed representative
+ * or was epoch-upgraded. With `raw` every block of the chain is listed, a state block as type
+ * `state` with a `subtype`. Blocks above the confirmation height or flagged unconfirmed are never
+ * counted.
  *
  * Environment:
  *   NANO_RPC_URL      Nano node RPC endpoint (default: a public node). https, or loopback http.
@@ -116,6 +120,16 @@ function isoFromSeconds(value: unknown): string | null {
   return seconds > 0 ? new Date(seconds * 1000).toISOString() : null;
 }
 
+/**
+ * A block that credits the account: a state block of subtype `receive` (the node also gives a state
+ * open block that subtype), or a legacy `receive` / `open` block. Change, epoch and send blocks are
+ * not. A history read without `raw` names a receive `receive` as well, so that shape still counts.
+ */
+export function isReceiveBlock(block: Record<string, unknown>): boolean {
+  if (block.type === "state") return block.subtype === "receive";
+  return block.type === "receive" || block.type === "open";
+}
+
 function nonNegativeInt(value: unknown): number | null {
   return typeof value === "string" && /^\d{1,12}$/.test(value) ? Number(value) : null;
 }
@@ -207,6 +221,7 @@ async function verifyOne(
         account: input.address,
         count: String(PAGE_SIZE),
         reverse: "true",
+        raw: "true",
         offset: String(scanned),
       }, budget);
     } catch (error) {
@@ -225,7 +240,7 @@ async function verifyOne(
       if (height > confirmedHeight) break;
       if (block.confirmed === "false" || block.confirmed === false) return incomplete(input, "unexpected_error");
       scanned = height;
-      if (block.type !== "receive") continue;
+      if (!isReceiveBlock(block)) continue;
       if (typeof block.hash !== "string" || !/^[0-9A-Fa-f]{64}$/.test(block.hash)) return incomplete(input, "unexpected_error");
       received++;
       const at = isoFromSeconds(block.local_timestamp);
