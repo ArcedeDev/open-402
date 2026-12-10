@@ -1,6 +1,6 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 22482
+# Total domains: 22483
 # Total endpoints: 16544
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
@@ -22557,3 +22557,4 @@ x402-feed.redomicspare.workers.dev | unclaimed | onchain-x402 | 2026-12-09
 x402-launch-kit-omega.vercel.app | unclaimed | onchain-x402 | 2026-12-09
 x402.ai-get.top | unclaimed | onchain-x402 | 2026-12-09
 x402.monis.dpdns.org | unclaimed | onchain-x402 | 2026-12-09
+safetocall.xyz | verified | self | 2026-12-09
