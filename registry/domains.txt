@@ -20251,7 +20251,7 @@ fair-draw.run402.com | unclaimed | onchain-x402 | 2026-11-29
 flapjaxcheck.shares.zrok.io | unclaimed | onchain-x402 | 2026-11-29
 fomo-booth.run402.com | unclaimed | onchain-x402 | 2026-11-29
 geo-audit-x402.vojtech-digital.workers.dev | unclaimed | onchain-x402 | 2026-11-29
-geomacro.live | unclaimed | onchain-x402 | 2026-11-29
+geomacro.live | verified | self | 2026-11-29
 gvkxr-183-241-86-122.free.pinggy.net | unclaimed | onchain-x402 | 2026-11-29
 igneos.systems | unclaimed | onchain-x402 | 2026-11-29
 json-tool.restockalarm.workers.dev | unclaimed | onchain-x402 | 2026-11-29
