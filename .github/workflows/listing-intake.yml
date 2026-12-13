@@ -1,8 +1,9 @@
 name: Listing intake
 
-# Lands one-row listing PRs from contributors once they pass the registry and live checks, and
-# labels everything else `needs-review`. It runs main's own code on a schedule and reads PRs only
-# through the API: contributor code is never checked out or run (see scripts/intake-listings.ts).
+# Lands contributor listings, from listing PRs and Add-a-domain issues, row by row once each passes
+# the registry and live checks, and labels what cannot land `needs-review`. It runs main's own code on
+# a schedule and reads PRs and issues only through the API: contributor code is never checked out or
+# run (see scripts/intake-listings.ts).
 
 on:
   schedule:

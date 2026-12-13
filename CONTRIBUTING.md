@@ -49,14 +49,16 @@ yourdomain.com | unclaimed | submit | YYYY-MM-DD
 
 When in doubt, use `submit`.
 
-**One domain per PR.** This keeps the review process fast and the git history clean.
+**Several domains are fine.** A PR or issue may list up to 20; each one is checked and landed on its own.
 
-**Automatic intake.** Every three hours a job lands one-row listing PRs without waiting for a maintainer. A PR qualifies when its only change is one row in `registry/domains.txt` (or, to upgrade an `unclaimed` listing to `verified`, that domain's row replaced), the source is `self` or `submit`, and the live check on the domain itself passes:
+**Automatic intake.** Every three hours a job lands listings without waiting for a maintainer, from listing PRs and from issues opened with the [Add a domain](../../issues/new?template=add-domain.yml) form. A PR qualifies when its only change is rows in `registry/domains.txt` (or, to upgrade an `unclaimed` listing to `verified`, that domain's row replaced) with source `self` or `submit`; an issue qualifies when it is the Add a domain form. Each row then lands once the live check on its domain passes:
 
 - a `verified` row needs a valid `/.well-known/agent.json`;
 - an `unclaimed` row needs a valid `agent.json`, or an x402 challenge from the domain: an HTTP 402 whose JSON body or `PAYMENT-REQUIRED` header names an `x402Version` and at least one payment option in `accepts`, at the root or on one of the first three same-host resources your `/.well-known/x402` document lists. A resource that answers GET with 405 is asked once more with an empty JSON POST. A bare 402 page, or a discovery document on its own, is not enough.
 
-The row is dated by when you opened the PR. An upgrade keeps the listing's original source and date. The row lands on `main` with you credited as a co-author, and the PR is closed with a note. A PR for a domain already listed is closed as a duplicate. Anything else gets a `needs-review` label and one comment explaining why: a failure that may be temporary (a timeout, a server error) is checked again automatically within a day, and any other failure is checked again when you push a fix.
+A row asked for as `verified` whose manifest does not validate, but whose domain answers with an x402 challenge, lands as `unclaimed`.
+
+The row is dated by when you opened the PR or issue. An upgrade keeps the listing's original source and date. Rows land on `main` with you credited as a co-author, and the PR or issue is closed with a note once every domain in it is listed; a domain already listed counts as listed. Rows that cannot land yet get a `needs-review` label and one comment naming them, while the others land: a failure that may be temporary (a timeout, a server error) is checked again automatically within a day, and any other failure is checked again when you push a fix or edit the issue.
 
 ### 2. Report a problem
 
@@ -90,7 +92,7 @@ Found a typo or unclear section in the README? PRs welcome. No issue required fo
 ## Pull request guidelines
 
 1. **Use the PR template** — It exists for a reason. Fill out every field.
-2. **One domain per PR** — Makes review fast and reverts clean.
+2. **Up to 20 domains per PR** — Each row is checked and landed on its own.
 3. **Use today's date** — The `added_date` field should be the date of your PR, not a past date.
 4. **Alphabetical insertion is not required** — Append to the end of the file. The nightly crawl sorts the registry.
 5. **Don't modify `snapshot.json`** — It's auto-generated.

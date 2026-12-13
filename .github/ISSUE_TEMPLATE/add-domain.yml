@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for contributing to the Open 402 Directory! Fill out the fields below and we'll review your submission.
+        Thanks for contributing to the Open 402 Directory! Fill out the fields below. An automatic check lists each domain that serves a valid `agent.json` or answers with an x402 payment challenge, and closes this issue once every domain is listed. You can name several domains in the Domain field, separated by spaces or commas.
 
         **Prefer self-service?** You can also submit your domain instantly at [open402.directory](https://open402.directory) or open a PR adding a line to `registry/domains.txt`.
 
@@ -14,7 +14,7 @@ body:
     id: domain
     attributes:
       label: Domain
-      description: The API domain to add (e.g., `api.example.com`)
+      description: The API domain to add (e.g., `api.example.com`), or several separated by spaces or commas
       placeholder: api.example.com
     validations:
       required: true
