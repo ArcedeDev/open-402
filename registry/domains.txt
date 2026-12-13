@@ -1,6 +1,6 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 24585
+# Total domains: 24587
 # Total endpoints: 16573
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
@@ -24664,3 +24664,4 @@ vjdeh-2a04-4e41-0-680b--b2f2-680b.run.pinggy-free.link | unclaimed | onchain-x40
 walletdna.cynapzstudios.workers.dev | unclaimed | onchain-x402 | 2026-12-12
 wlxvk-87-81-243-117.free.pinggy.net | unclaimed | onchain-x402 | 2026-12-12
 audit-api.codered-engine.workers.dev | verified | self | 2026-12-13
+enrich.hiremarco.com | verified | submit | 2026-12-13
