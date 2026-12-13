@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_PROBES_PER_AUTHOR, MAX_RETRIES, RETRY_AFTER_MS, crawlWorkflowActive, runIntake, type Evidence, type IntakeDeps, type IssueComment, type PullRequest } from "./intake-listings.ts";
+import { MAX_PROBES_PER_AUTHOR, MAX_RETRIES, RETRY_AFTER_MS, RUN_BUDGET_MS, crawlWorkflowActive, runIntake, type Evidence, type IntakeDeps, type Issue, type IssueComment, type PullRequest } from "./intake-listings.ts";
 import { parseDomainsTxt } from "./lib/registry-utils.ts";
 import type { PullRequestFile } from "./lib/listing-intake.ts";
 
@@ -26,6 +26,7 @@ function world(pulls: (PullRequest & { domain: string })[], options: {
   evidence?: (domain: string) => Evidence;
   commit?: () => Promise<boolean>;
   crawlRunning?: boolean;
+  issues?: Issue[];
 } = {}) {
   const effects: string[] = [];
   const probed: string[] = [];
@@ -34,15 +35,18 @@ function world(pulls: (PullRequest & { domain: string })[], options: {
     repo: "ArcedeDev/open-402",
     registry,
     listPulls: async () => ({ items: pulls, truncated: false }),
+    listIssues: async () => ({ items: options.issues ?? [], truncated: false }),
     listFiles: async (n) => {
-      const domain = pulls.find((p) => p.number === n)!.domain;
-      return [{ filename: "registry/domains.txt", status: "modified", patch: `@@ -1 +1,2 @@\n alpha.dev | verified | self | 2026-03-20\n+${domain} | unclaimed | self | 2026-11-20` }] as PullRequestFile[];
+      // A PR's `domain` may name several, separated by spaces: one added row each.
+      const added = pulls.find((p) => p.number === n)!.domain.split(" ").map((d) => `+${d} | unclaimed | self | 2026-11-20`).join("\n");
+      return [{ filename: "registry/domains.txt", status: "modified", patch: `@@ -1 +1,2 @@\n alpha.dev | verified | self | 2026-03-20\n${added}` }] as PullRequestFile[];
     },
     listComments: async (n) => ({ items: options.comments?.[n] ?? [], truncated: options.truncated?.includes(n) ?? false }),
     postComment: async (n, body) => { effects.push(`comment #${n} ${body.split("\n")[0]}`); },
     editComment: async (id, body) => { effects.push(`edit ${id} ${body.split("\n")[0]}`); },
     addLabel: async (n, label) => { effects.push(`label #${n} ${label}`); },
     closePull: async (n) => { effects.push(`close #${n}`); },
+    closeIssue: async (n) => { effects.push(`close issue #${n}`); },
     crawlRunning: async () => options.crawlRunning ?? false,
     evidence: async (entry) => { probed.push(entry.domain); return options.evidence?.(entry.domain) ?? { ok: true }; },
     commit: async (_text, rows) => { committed.push(rows.map((r) => r.entry.domain)); return options.commit ? options.commit() : true; },
@@ -226,4 +230,215 @@ test("a PR with too many comments to read them all is left alone", async () => {
   assert.deepEqual(w.probed, []);
   assert.deepEqual(w.effects, ["label #1 needs-review"]);
   assert.equal(s.deferred, 1);
+});
+
+/** An Add-a-domain issue as the form renders it. */
+function issue(number: number, domains: string, author = number, extra: Partial<Issue> = {}): Issue {
+  return {
+    number, created_at: "2026-11-21T10:00:00Z",
+    user: { login: `user${author}`, id: author, type: "User" }, labels: [],
+    body: `### Domain\n\n${domains}\n\n### Status\n\nunclaimed — No, but it accepts 402 payments\n\n### How did you discover this API?\n\nI own / built it (source = self)`,
+    ...extra,
+  };
+}
+
+test("a PR with several rows lands each row that passes and names the one that does not", async () => {
+  const w = world([pr(1, "gamma.dev delta.dev alpha.dev")], {
+    evidence: (d) => (d === "delta.dev" ? { ok: false, transient: false, reason: "no live 402" } : { ok: true }),
+  });
+  const comments: string[] = [];
+  const post = w.deps.postComment;
+  w.deps.postComment = async (n, body) => { comments.push(body); await post(n, body); };
+  const s = await run(w.deps);
+  assert.deepEqual(w.committed, [["gamma.dev"]]);
+  assert.equal(s.landed, 1);
+  assert.ok(!w.effects.includes("close #1"), "stays open while a row cannot land");
+  assert.ok(w.effects.includes("label #1 needs-review"));
+  assert.match(comments[0], /review:sha1:final/);
+  assert.match(comments[0], /`gamma\.dev` passed the registry and live checks and is now on main/);
+  assert.match(comments[0], /`delta\.dev` cannot be landed yet because no live 402/);
+  assert.match(comments[0], /`alpha\.dev` is already listed/);
+});
+
+test("a PR whose rows all land is closed with one list", async () => {
+  const w = world([pr(1, "gamma.dev delta.dev")]);
+  const comments: string[] = [];
+  w.deps.postComment = async (_n, body) => { comments.push(body); };
+  await run(w.deps);
+  assert.deepEqual(w.committed, [["gamma.dev", "delta.dev"]]);
+  assert.ok(w.effects.includes("close #1"));
+  assert.match(comments[0], /closed:sha1/);
+  assert.match(comments[0], /Every domain in this PR is now listed/);
+});
+
+test("an author's first submission is checked whole, and their next one waits whole for the next run", async () => {
+  const domains = Array.from({ length: MAX_PROBES_PER_AUTHOR + 1 }, (_, i) => `d${i}.dev`);
+  const w = world([pr(1, domains.join(" "), 5), pr(2, "later.dev", 5)]);
+  const s = await run(w.deps);
+  assert.deepEqual(w.committed, [domains]);
+  assert.ok(w.effects.includes("close #1"));
+  assert.ok(!w.effects.some((e) => e.includes("#2")), "the second PR waits without a comment");
+  assert.equal(s.deferred, 1);
+});
+
+test("a submission with rows that cannot land lands the rest at once and is told about the others once", async () => {
+  // Review finding: failing rows ahead of deferred ones used to be re-probed every run, forever, in silence.
+  const w = world([], {
+    issues: [issue(7, "bad1.dev bad2.dev good.dev")],
+    evidence: (d) => (d.startsWith("bad") ? { ok: false, transient: false, reason: "no live 402" } : { ok: true }),
+  });
+  const bodies: string[] = [];
+  w.deps.postComment = async (_n, body) => { bodies.push(body); };
+  await run(w.deps);
+  assert.deepEqual(w.committed, [["good.dev"]]);
+  assert.match(bodies[0], /:final -->/);
+  assert.match(bodies[0], /`bad1\.dev` cannot be landed yet/);
+  assert.match(bodies[0], /`bad2\.dev` cannot be landed yet/);
+  assert.match(bodies[0], /`good\.dev` passed the registry and live checks and is now on main/);
+  const key = (bodies[0].match(/review:(body-[0-9a-f]{16}):final/) ?? [])[1];
+  const again = world([], {
+    issues: [issue(7, "bad1.dev bad2.dev good.dev")],
+    comments: { 7: [{ id: 1, body: `<!-- open402-intake:review:${key}:final -->`, updated_at: "2026-11-26T00:00:00Z", user: BOT }] },
+  });
+  await run(again.deps);
+  assert.deepEqual(again.probed, [], "told once; waits for an edit or a maintainer");
+});
+
+test("a row this submission landed as unclaimed counts as listed when the submission is checked again", async () => {
+  // Review finding: the fallback's own row used to read as a failed upgrade on every later run.
+  const verifiedBody = issue(7, "x.dev y.dev").body!.replace("unclaimed — No, but it accepts 402 payments", "verified — Yes, it hosts agent.json");
+  const w = world([], { issues: [issue(7, "x.dev y.dev", 7, { body: verifiedBody })] });
+  w.deps.registry = [...w.deps.registry, { domain: "x.dev", status: "unclaimed", source: "self", added_date: "2026-11-21" }];
+  w.deps.evidence = async (entry) => (entry.status === "verified" ? { ok: false, transient: false, reason: "manifest failed" } : { ok: true });
+  const bodies: string[] = [];
+  w.deps.postComment = async (_n, body) => { bodies.push(body); };
+  await run(w.deps);
+  assert.deepEqual(w.committed, [["y.dev"]]);
+  assert.ok(w.effects.includes("close issue #7"));
+  assert.match(bodies[0], /`x\.dev` is listed as `unclaimed`/);
+  assert.match(bodies[0], /`y\.dev` takes 402 payments and is now on main as `unclaimed`/);
+});
+
+test("a manifest check that may be temporary is retried as verified, not downgraded", async () => {
+  const verifiedBody = issue(7, "gamma.dev").body!.replace("unclaimed — No, but it accepts 402 payments", "verified — Yes, it hosts agent.json");
+  const w = world([], { issues: [issue(7, "gamma.dev", 7, { body: verifiedBody })] });
+  const calls: string[] = [];
+  w.deps.evidence = async (entry) => { calls.push(entry.status); return { ok: false, transient: true, reason: "timeout" }; };
+  const bodies: string[] = [];
+  w.deps.postComment = async (_n, body) => { bodies.push(body); };
+  await run(w.deps);
+  assert.deepEqual(calls, ["verified"]);
+  assert.match(bodies[0], /:retry:1 -->/);
+});
+
+test("an Add-a-domain issue lands and is closed with a marked comment", async () => {
+  const w = world([], { issues: [issue(7, "`gamma.dev`")] });
+  const s = await run(w.deps);
+  assert.deepEqual(w.committed, [["gamma.dev"]]);
+  assert.equal(s.landed, 1);
+  assert.equal(w.effects[0], "close issue #7");
+  assert.match(w.effects[1], /^comment #7 <!-- open402-intake:closed:body-[0-9a-f]{16} -->$/);
+});
+
+test("a verified request without a valid manifest lands as unclaimed if the domain takes 402 payments", async () => {
+  const body = issue(7, "gamma.dev").body!.replace("unclaimed — No, but it accepts 402 payments", "verified — Yes, it hosts agent.json");
+  const w = world([], {
+    issues: [issue(7, "gamma.dev", 7, { body })],
+    evidence: () => ({ ok: true }),
+  });
+  w.deps.evidence = async (entry) => (entry.status === "verified" ? { ok: false, transient: false, reason: "manifest failed" } : { ok: true });
+  const rows: string[] = [];
+  w.deps.commit = async (_text, landed) => { rows.push(...landed.map((r) => `${r.entry.domain} ${r.entry.status}`)); return true; };
+  await run(w.deps);
+  assert.deepEqual(rows, ["gamma.dev unclaimed"]);
+});
+
+test("issues that are PRs, other issues, bots and held issues are ignored", async () => {
+  const w = world([], {
+    issues: [
+      issue(1, "a1.dev", 1, { pull_request: {} }),
+      issue(2, "a2.dev", 2, { body: "Please add a2.dev" }),
+      issue(3, "a3.dev", 3, { user: { login: "bot", id: 3, type: "Bot" } }),
+      issue(4, "a4.dev", 4, { labels: [{ name: "hold" }] }),
+      issue(5, "a5.dev"),
+    ],
+  });
+  await run(w.deps);
+  assert.deepEqual(w.probed, ["a5.dev"]);
+});
+
+test("an issue told it cannot land is checked again once its body is edited", async () => {
+  const told = (key: string): IssueComment => ({ id: 9, body: `<!-- open402-intake:review:${key}:final -->`, updated_at: "2026-11-26T00:00:00Z", user: BOT });
+  // First run: the domain has no evidence, so the issue gets a final review marker.
+  const first = world([], { issues: [issue(7, "gamma.dev")], evidence: () => ({ ok: false, transient: false, reason: "no live 402" }) });
+  const bodies: string[] = [];
+  first.deps.postComment = async (_n, body) => { bodies.push(body); };
+  await run(first.deps);
+  const key = /review:(body-[0-9a-f]{16}):final/.exec(bodies[0])![1];
+  // Unchanged body: skipped. Edited body: probed again.
+  const same = world([], { issues: [issue(7, "gamma.dev")], comments: { 7: [told(key)] } });
+  await run(same.deps);
+  assert.deepEqual(same.probed, []);
+  const edited = world([], { issues: [issue(7, "gamma.dev ")], comments: { 7: [told(key)] } });
+  await run(edited.deps);
+  assert.deepEqual(edited.probed, ["gamma.dev"]);
+});
+
+test("one author's PR and issue share the per-author probe budget", async () => {
+  const w = world([pr(1, "gamma.dev delta.dev", 5)], { issues: [issue(2, "epsilon.dev", 5)] });
+  await run(w.deps);
+  assert.equal(w.probed.length, MAX_PROBES_PER_AUTHOR);
+});
+
+test("a failure to list issues does not stop PRs", async () => {
+  const w = world([pr(1, "gamma.dev")]);
+  w.deps.listIssues = async () => { throw new Error("HTTP 502"); };
+  const s = await run(w.deps);
+  assert.deepEqual(w.committed, [["gamma.dev"]]);
+  assert.equal(s.errors, 1);
+});
+
+test("an error while judging a submission leaves it open for the next run", async () => {
+  // Stress finding: a throwing evidence check used to close the submission as if every row were listed.
+  const w = world([pr(1, "gamma.dev")], { issues: [issue(7, "delta.dev")] });
+  w.deps.evidence = async () => { throw new Error("socket hang up"); };
+  const s = await run(w.deps);
+  assert.deepEqual(w.committed, []);
+  assert.deepEqual(w.effects, []);
+  assert.equal(s.errors, 2);
+});
+
+test("slow domains cannot push a run past its time budget: unchecked rows are retried later", async () => {
+  // Round-2 finding: the budget was checked only when a submission was admitted, so 20 slow rows overran the job.
+  const domains = Array.from({ length: 20 }, (_, i) => `t${i}.dev`);
+  const w = world([], { issues: [issue(7, domains.join(" "))] });
+  let clock = NOW;
+  w.deps.now = () => clock;
+  w.deps.evidence = async (entry) => { w.probed.push(entry.domain); clock += 64_000; return { ok: false, transient: true, reason: "timeout" }; };
+  const bodies: string[] = [];
+  w.deps.postComment = async (_n, body) => { bodies.push(body); };
+  await run(w.deps);
+  assert.ok((w.probed.length - 1) * 64_000 <= RUN_BUDGET_MS, `probed ${w.probed.length}`);
+  assert.ok(w.probed.length < domains.length);
+  assert.match(bodies[0], /:retry:1 -->/);
+  assert.match(bodies[0], /has not been checked yet/);
+});
+
+test("unchecked rows earn a retry even beside a row that failed for good", async () => {
+  const w = world([], { issues: [issue(7, "dead.dev t1.dev t2.dev")] });
+  let clock = NOW;
+  w.deps.now = () => clock;
+  w.deps.evidence = async () => { clock += RUN_BUDGET_MS + 1; return { ok: false, transient: false, reason: "no live 402" }; };
+  const bodies: string[] = [];
+  w.deps.postComment = async (_n, body) => { bodies.push(body); };
+  await run(w.deps);
+  assert.match(bodies[0], /:retry:1 -->/);
+});
+
+test("rows of a submission dropped after an error do not block another submission", async () => {
+  const w = world([], { issues: [issue(60, "good.dev boom.dev"), issue(61, "good.dev")] });
+  w.deps.evidence = async (entry) => { if (entry.domain === "boom.dev") throw new Error("socket hang up"); return { ok: true }; };
+  await run(w.deps);
+  assert.deepEqual(w.committed, [["good.dev"]]);
+  assert.ok(w.effects.includes("close issue #61"));
 });

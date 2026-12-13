@@ -1,5 +1,6 @@
 /**
- * Listing intake: land eligible one-row contributor PRs without a maintainer.
+ * Listing intake: land contributor listings without a maintainer, from listing PRs and from
+ * Add-a-domain issues.
  *
  * Usage:
  *   node scripts/intake-listings.ts            # land, comment and close
@@ -9,32 +10,41 @@
  *   GITHUB_TOKEN          — publisher token, used only for the registry commit (as in crawl.ts)
  *   PR_TOKEN              — token for reading PRs and runs, and for comments, labels and closing
  *   GITHUB_REPO           — default "ArcedeDev/open-402"
- *   MAX_LISTINGS_PER_RUN  — default 10
+ *   MAX_LISTINGS_PER_RUN  — default 10 (rows; the run's first submission may land all of its own)
  *
- * Safety: contributor code is never checked out or run. Each PR is judged from its file list and
- * patch text (scripts/lib/listing-intake.ts), then by live evidence on the domain itself: a verified
- * row needs a valid manifest (crawlDomain); an unclaimed row needs a valid manifest or a live x402
- * challenge (probeX402Discovery). Rows land through the crawler's atomic commit, which re-applies
- * them to the newest main, refuses the batch if main no longer holds the row each one expects, and
- * is a no-op on retry. A PR is closed only after its row is on main. Nothing lands while the
- * nightly crawl is running, because the crawl refuses a registry that changed under it.
+ * Safety: contributor code is never checked out or run. A submission is a contributor PR, judged
+ * from its file list and patch text, or an open issue whose body is the Add-a-domain form, judged
+ * from that body (scripts/lib/listing-intake.ts). Each proposed row is then judged on its own by
+ * live evidence on the domain itself: a verified row needs a valid manifest (crawlDomain); an
+ * unclaimed row needs a valid manifest or a live x402 challenge (probeX402Discovery). A new row
+ * asked for as verified whose manifest fails, but whose domain answers with an x402 challenge,
+ * lands as unclaimed. Rows land through the crawler's atomic commit, which re-applies them to the
+ * newest main, refuses the batch if main no longer holds the row each one expects, and is a no-op
+ * on retry. A submission is closed only once every row it proposes is on main. Nothing lands
+ * while the nightly crawl is running, because the crawl refuses a registry that changed under it.
  *
- * Anything that cannot land gets a `needs-review` label and one comment per head commit, which is
- * edited rather than repeated. A failure that may be temporary (a timeout, a 5xx, a duplicate open
- * PR) is checked again a day later, up to MAX_RETRIES times; any other failure waits for a push or
- * a maintainer. Only comments written by this job's own account count as its markers, and a PR with
- * too many comments to read them all is left alone.
+ * Rows that cannot land are named in one `needs-review` comment per head commit (PR) or body
+ * version (issue), edited rather than repeated; rows that can land do not wait for them. A failure
+ * that may be temporary (a timeout, a 5xx, a duplicate open submission) is checked again a day
+ * later, up to MAX_RETRIES times; any other failure waits for a push, an edit or a maintainer.
+ * Only comments written by this job's own account count as its markers, and a submission with too
+ * many comments to read them all is left alone.
  *
- * Fairness: PRs never checked come first, then the least recently checked. A run makes at most
- * MAX_PROBES_PER_RUN evidence checks, at most MAX_PROBES_PER_AUTHOR per author, within
- * RUN_BUDGET_MS. An error on one PR never stops the others.
+ * Fairness: submissions never checked come first, then the least recently checked. A submission is
+ * admitted whole or waits whole for the next run: a run makes at most MAX_PROBES_PER_RUN evidence
+ * checks and lands at most MAX_LISTINGS_PER_RUN rows, and an author gets at most
+ * MAX_PROBES_PER_AUTHOR checks across PRs and issues, except that the run's first submission and
+ * each author's first submission may use as many checks as they have rows (at most 20). The time
+ * budget RUN_BUDGET_MS is checked before every probe; rows not reached in time are retried on a
+ * later run. An error on one submission never stops the others.
  */
+import { createHash } from "node:crypto";
 import { appendFile, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { githubCommitFilesAtomically } from "./crawl.ts";
 import { crawlDomain, isTransientFetchError, probeX402Discovery } from "./lib/manifest.ts";
 import { parseDomainsTxt, type DomainEntry } from "./lib/registry-utils.ts";
-import { applyRows, classifyPullRequest, coAuthorTrailer, REGISTRY_PATH, type Decision, type IntakeRow, type PullRequestFile } from "./lib/listing-intake.ts";
+import { applyRows, classifyIssue, classifyPullRequest, coAuthorTrailer, CONTRIBUTOR_SOURCES, isAddDomainForm, REGISTRY_PATH, type Decision, type IntakeRow, type PullRequestFile } from "./lib/listing-intake.ts";
 
 export const MAX_PROBES_PER_RUN = 25;
 export const MAX_PROBES_PER_AUTHOR = 2;
@@ -62,6 +72,16 @@ export interface PullRequest {
   labels: { name: string }[];
 }
 
+export interface Issue {
+  number: number;
+  created_at: string;
+  user: { login: string; id: number; type: string };
+  labels: { name: string }[];
+  body?: string | null;
+  /** Present when the "issue" is a PR: the issues API lists both. */
+  pull_request?: unknown;
+}
+
 export interface IssueComment {
   id: number;
   body?: string;
@@ -76,13 +96,15 @@ export interface IntakeDeps {
   repo: string;
   registry: DomainEntry[];
   listPulls(): Promise<{ items: PullRequest[]; truncated: boolean }>;
+  listIssues(): Promise<{ items: Issue[]; truncated: boolean }>;
   listFiles(pr: number): Promise<PullRequestFile[]>;
-  /** Every comment on the PR; `truncated` when there were too many to read them all. */
-  listComments(pr: number): Promise<{ items: IssueComment[]; truncated: boolean }>;
-  postComment(pr: number, body: string): Promise<void>;
+  /** Every comment on the PR or issue; `truncated` when there were too many to read them all. */
+  listComments(number: number): Promise<{ items: IssueComment[]; truncated: boolean }>;
+  postComment(number: number, body: string): Promise<void>;
   editComment(id: number, body: string): Promise<void>;
-  addLabel(pr: number, label: string): Promise<void>;
+  addLabel(number: number, label: string): Promise<void>;
   closePull(pr: number): Promise<void>;
+  closeIssue(issue: number): Promise<void>;
   crawlRunning(): Promise<boolean>;
   evidence(entry: DomainEntry): Promise<Evidence>;
   /** Commit the rows to main; true once they are on main. */
@@ -101,121 +123,199 @@ export interface IntakeSummary {
   commitFailed: boolean;
 }
 
+/** A PR or an Add-a-domain issue. `key` is the PR's head commit or a hash of the issue body. */
+interface Submission {
+  kind: "pull" | "issue";
+  number: number;
+  created_at: string;
+  user: { login: string; id: number };
+  labels: { name: string }[];
+  key: string;
+  body: string;
+}
+
 const MARK = "open402-intake";
-const reviewMarker = (sha: string, retries: number | null) => `<!-- ${MARK}:review:${sha}:${retries === null ? "final" : `retry:${retries}`} -->`;
-const closeMarker = (sha: string) => `<!-- ${MARK}:closed:${sha} -->`;
+const reviewMarker = (key: string, retries: number | null) => `<!-- ${MARK}:review:${key}:${retries === null ? "final" : `retry:${retries}`} -->`;
+const closeMarker = (key: string) => `<!-- ${MARK}:closed:${key} -->`;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const bodyKey = (body: string) => `body-${createHash("sha256").update(body).digest("hex").slice(0, 16)}`;
+const hasLabel = (s: { labels: { name: string }[] }, name: string) => s.labels.some((label) => label.name === name);
 
 /** `retries` is how many temporary failures came before this one, or null for a final failure. */
 interface Review { reason: string; retries: number | null }
+
+/** One row's outcome in this run, in the words the contributor reads. */
+interface RowOutcome { domain: string; text: string; failed?: { transient: boolean }; duplicate?: boolean; unchecked?: boolean }
+
+/** What this run found for one submission. */
+interface Plan { s: Submission; outcomes: RowOutcome[]; accepted: { row: IntakeRow; text: string }[] }
 
 export async function runIntake(deps: IntakeDeps, options: { dryRun: boolean; maxListings: number }): Promise<IntakeSummary> {
   const { log } = deps;
   const started = deps.now();
   const summary: IntakeSummary = { landed: 0, closed: 0, review: 0, deferred: 0, errors: 0, probes: 0, commitFailed: false };
 
-  const listed = await deps.listPulls();
-  if (listed.truncated) log(`more than ${MAX_PR_PAGES * 100} open PRs; only the oldest ${listed.items.length} are considered this run`);
-  const pulls = listed.items.filter((pr) => !pr.draft && pr.base.ref === "main" && pr.user.type !== "Bot"
-    && pr.head.repo !== null && pr.head.repo.full_name !== deps.repo
-    && !pr.labels.some((label) => label.name === HOLD_LABEL));
-  log(`${pulls.length} open contributor PRs`);
+  const listedPulls = await deps.listPulls();
+  if (listedPulls.truncated) log(`more than ${MAX_PR_PAGES * 100} open PRs; only the oldest ${listedPulls.items.length} are considered this run`);
+  const pulls: Submission[] = listedPulls.items
+    .filter((pr) => !pr.draft && pr.base.ref === "main" && pr.user.type !== "Bot"
+      && pr.head.repo !== null && pr.head.repo.full_name !== deps.repo && !hasLabel(pr, HOLD_LABEL))
+    .map((pr) => ({ kind: "pull", number: pr.number, created_at: pr.created_at, user: pr.user, labels: pr.labels, key: pr.head.sha, body: "" }));
+  let issues: Submission[] = [];
+  try {
+    const listedIssues = await deps.listIssues();
+    if (listedIssues.truncated) log(`more than ${MAX_PR_PAGES * 100} open issues; only the oldest ${listedIssues.items.length} are considered this run`);
+    issues = listedIssues.items
+      .filter((issue) => !issue.pull_request && issue.user.type !== "Bot" && !hasLabel(issue, HOLD_LABEL) && isAddDomainForm(issue.body))
+      .map((issue) => ({ kind: "issue", number: issue.number, created_at: issue.created_at, user: issue.user, labels: issue.labels, key: bodyKey(issue.body!), body: issue.body! }));
+  } catch (error) {
+    summary.errors++;
+    log(`could not list issues (${message(error)}); PRs still go ahead`);
+  }
+  const submissions = [...pulls, ...issues];
+  log(`${pulls.length} open contributor PRs, ${issues.length} Add-a-domain issues`);
 
-  // Read this job's own comments on each PR first: they say what it has already done.
+  // Read this job's own comments on each submission first: they say what it has already done.
   const mine = new Map<number, IssueComment[]>();
-  for (const pr of pulls) {
+  for (const s of submissions) {
     try {
-      const { items, truncated } = await deps.listComments(pr.number);
+      const { items, truncated } = await deps.listComments(s.number);
       // Too many comments to be sure of seeing this job's markers: leave it to a maintainer.
       if (truncated) {
-        log(`#${pr.number}: too many comments to read; left to a maintainer`);
+        log(`#${s.number}: too many comments to read; left to a maintainer`);
         summary.deferred++;
-        if (!options.dryRun && !pr.labels.some((label) => label.name === REVIEW_LABEL)) await deps.addLabel(pr.number, REVIEW_LABEL);
+        if (!options.dryRun && !hasLabel(s, REVIEW_LABEL)) await deps.addLabel(s.number, REVIEW_LABEL);
         continue;
       }
-      mine.set(pr.number, items.filter((c) => c.user?.login === BOT_LOGIN && c.user.type === "Bot"));
+      mine.set(s.number, items.filter((c) => c.user?.login === BOT_LOGIN && c.user.type === "Bot"));
     } catch (error) {
       summary.errors++;
-      log(`#${pr.number}: could not read comments (${message(error)})`);
+      log(`#${s.number}: could not read comments (${message(error)})`);
     }
   }
-  const lastChecked = (pr: PullRequest) => Math.max(0, ...(mine.get(pr.number) ?? [])
+  const lastChecked = (s: Submission) => Math.max(0, ...(mine.get(s.number) ?? [])
     .filter((c) => c.body?.includes(`<!-- ${MARK}:`)).map((c) => Date.parse(c.updated_at) || 0));
-  const queue = pulls.filter((pr) => mine.has(pr.number)).sort((a, b) => lastChecked(a) - lastChecked(b) || a.number - b.number);
+  const queue = submissions.filter((s) => mine.has(s.number)).sort((a, b) => lastChecked(a) - lastChecked(b) || a.number - b.number);
 
-  const accepted: { pr: PullRequest; row: IntakeRow }[] = [];
-  const closures: { pr: PullRequest; body: string }[] = [];
-  const reviews: { pr: PullRequest; review: Review }[] = [];
+  const plans: Plan[] = [];
+  const reviews: { s: Submission; review: Review }[] = [];
+  const acceptedDomains = new Set<string>();
   const probesByAuthor = new Map<number, number>();
+  const retriesOf = new Map<number, number>();
+  const noun = (s: Submission) => (s.kind === "pull" ? "PR" : "issue");
 
-  for (const pr of queue) {
+  for (const s of queue) {
     try {
-      const comments = mine.get(pr.number)!;
-      const sha = pr.head.sha;
+      const comments = mine.get(s.number)!;
       const marked = (marker: string) => comments.find((c) => c.body?.includes(marker));
-      if (marked(reviewMarker(sha, null))) continue; // Told already; waits for a push or a maintainer.
-      const retry = marked(`<!-- ${MARK}:review:${sha}:retry:`);
-      const retries = retry ? Number(/:retry:(\d+) -->/.exec(retry.body ?? "")?.[1] ?? MAX_RETRIES) : 0;
+      if (marked(reviewMarker(s.key, null))) continue; // Told already; waits for a push, an edit or a maintainer.
+      const retry = marked(`<!-- ${MARK}:review:${s.key}:retry:`);
+      const retries = retry ? Number((retry.body ?? "").match(/:retry:(\d+) -->/)?.[1] ?? MAX_RETRIES) : 0;
       if (retry && deps.now() - (Date.parse(retry.updated_at) || 0) < RETRY_AFTER_MS) continue;
+      retriesOf.set(s.number, retries);
       if (comments.some((c) => c.body?.includes(`<!-- ${MARK}:closed:`))) {
-        reviews.push({ pr, review: { reason: "it was reopened after the intake job closed it", retries: null } });
+        reviews.push({ s, review: { reason: "it was reopened after the intake job closed it", retries: null } });
         continue;
       }
 
-      let decision: Decision = classifyPullRequest(await deps.listFiles(pr.number), deps.registry, pr.created_at.slice(0, 10));
-      if (decision.kind === "eligible") {
-        const { entry } = decision.row;
-        if (accepted.some(({ row }) => row.entry.domain === entry.domain)) {
-          reviews.push({ pr, review: { reason: "another open PR lists the same domain", retries: retries < MAX_RETRIES ? retries + 1 : null } });
+      const submitted = s.created_at.slice(0, 10);
+      const decision: Decision = s.kind === "pull"
+        ? classifyPullRequest(await deps.listFiles(s.number), deps.registry, submitted)
+        : classifyIssue(s.body, deps.registry, submitted);
+      if (decision.kind === "review") {
+        reviews.push({ s, review: { reason: decision.reason, retries: null } });
+        continue;
+      }
+
+      // A submission is checked whole in one run, or waits whole for the next: a half-checked
+      // submission would re-check the same rows every run and never reach the rest.
+      const fresh = decision.rows.filter((row) => row.kind === "eligible" && !acceptedDomains.has(row.row.entry.domain.toLowerCase()));
+      const need = fresh.length;
+      const authorProbes = probesByAuthor.get(s.user.id) ?? 0;
+      // The first submission of a run, and an author's first submission, may use as many probes as it has rows.
+      const fits = (used: number, cap: number) => used === 0 || used + need <= cap;
+      if (need && (!fits(summary.probes, MAX_PROBES_PER_RUN) || !fits(acceptedDomains.size, options.maxListings)
+        || !fits(authorProbes, MAX_PROBES_PER_AUTHOR) || deps.now() - started > RUN_BUDGET_MS)) {
+        log(`#${s.number}: ${need} eligible rows, deferred to the next run`);
+        summary.deferred++;
+        continue;
+      }
+      probesByAuthor.set(s.user.id, authorProbes + need);
+
+      const plan: Plan = { s, outcomes: [], accepted: [] };
+      for (const row of decision.rows) {
+        if (row.kind === "landed") {
+          plan.outcomes.push({ domain: row.entry.domain, text: `\`${row.entry.domain}\` is on main` });
           continue;
         }
-        const authorProbes = probesByAuthor.get(pr.user.id) ?? 0;
-        if (accepted.length >= options.maxListings || summary.probes >= MAX_PROBES_PER_RUN
-          || authorProbes >= MAX_PROBES_PER_AUTHOR || deps.now() - started > RUN_BUDGET_MS) {
-          log(`#${pr.number}: eligible, deferred to the next run`);
-          summary.deferred++;
+        if (row.kind === "duplicate") {
+          plan.outcomes.push({ domain: row.domain, text: `\`${row.domain}\` is already listed as \`${row.existing.status}\``, duplicate: true });
+          continue;
+        }
+        if (row.kind === "review") {
+          plan.outcomes.push({ domain: row.domain, text: `\`${row.domain}\` cannot be landed because ${row.reason}`, failed: { transient: false } });
+          continue;
+        }
+        const { entry } = row.row;
+        if (deps.now() - started > RUN_BUDGET_MS) {
+          // Out of time part-way: the rest is checked on a later run, and this submission steps aside meanwhile.
+          plan.outcomes.push({ domain: entry.domain, text: `\`${entry.domain}\` has not been checked yet`, failed: { transient: true }, unchecked: true });
+          continue;
+        }
+        if (acceptedDomains.has(entry.domain.toLowerCase())) {
+          plan.outcomes.push({ domain: entry.domain, text: `\`${entry.domain}\` cannot be landed yet because another open submission lists the same domain`, failed: { transient: true } });
           continue;
         }
         summary.probes++;
-        probesByAuthor.set(pr.user.id, authorProbes + 1);
-        const evidence = await deps.evidence(entry);
-        if (!evidence.ok) {
-          reviews.push({ pr, review: { reason: evidence.reason, retries: evidence.transient && retries < MAX_RETRIES ? retries + 1 : null } });
+        let evidence = await deps.evidence(entry);
+        let accepted: IntakeRow | null = evidence.ok ? row.row : null;
+        let text = `\`${entry.domain}\` passed the registry and live checks and is now on main`;
+        if (!evidence.ok && !evidence.transient && entry.status === "verified") {
+          if (row.mode === "add") {
+            // It may take 402 payments without a valid manifest yet: list it as unclaimed rather than not at all.
+            summary.probes++;
+            evidence = await deps.evidence({ ...entry, status: "unclaimed" });
+            if (evidence.ok) {
+              accepted = { entry: { ...entry, status: "unclaimed" }, prior: null };
+              text = `\`${entry.domain}\` takes 402 payments and is now on main as \`unclaimed\`, because its \`/.well-known/agent.json\` did not validate`;
+            }
+          } else if (row.row.prior && CONTRIBUTOR_SOURCES.has(row.row.prior.source) && row.row.prior.added_date === submitted) {
+            // This submission's own row, landed as unclaimed on an earlier run: it is listed.
+            plan.outcomes.push({ domain: entry.domain, text: `\`${entry.domain}\` is listed as \`unclaimed\`; its \`/.well-known/agent.json\` does not validate yet` });
+            continue;
+          }
+        }
+        if (!accepted) {
+          const failure = evidence as { reason: string; transient: boolean };
+          plan.outcomes.push({ domain: entry.domain, text: `\`${entry.domain}\` cannot be landed yet because ${failure.reason}`, failed: { transient: failure.transient } });
           continue;
         }
+        log(`#${s.number}: eligible ${row.mode} ${entry.domain} (${accepted.entry.status})`);
+        plan.accepted.push({ row: accepted, text });
       }
-      switch (decision.kind) {
-        case "eligible":
-          log(`#${pr.number}: eligible ${decision.mode} ${decision.row.entry.domain} (${decision.row.entry.status})`);
-          accepted.push({ pr, row: decision.row });
-          break;
-        case "landed":
-          closures.push({ pr, body: `Thanks. \`${decision.entry.domain}\` is on main, so this PR is closed.` });
-          break;
-        case "duplicate":
-          closures.push({ pr, body: `Thanks. \`${decision.domain}\` is already listed as \`${decision.existing.status}\`, so this PR is closed as a duplicate. To upgrade an unclaimed listing, submit it as \`verified\` once \`/.well-known/agent.json\` validates. To correct an existing listing, open an issue.` });
-          break;
-        case "review":
-          reviews.push({ pr, review: { reason: decision.reason, retries: null } });
-          break;
-      }
+      // Only a fully judged submission is acted on: an error part-way leaves it for the next run.
+      plans.push(plan);
+      for (const { row } of plan.accepted) acceptedDomains.add(row.entry.domain.toLowerCase());
     } catch (error) {
       summary.errors++;
-      log(`#${pr.number}: skipped after an error (${message(error)})`);
+      log(`#${s.number}: skipped after an error (${message(error)})`);
     }
   }
 
-  // Land first. If that fails, the accepted PRs stay open and everything else still goes ahead.
-  if (accepted.length) {
+  // Land first. If that fails, submissions with accepted rows stay open and everything else goes ahead.
+  const acceptedRows = plans.flatMap((plan) => plan.accepted.map((a) => ({ plan, ...a })));
+  let landed = false;
+  if (acceptedRows.length) {
     if (await deps.crawlRunning().catch(() => true)) {
-      log(`the nightly crawl is running; ${accepted.length} accepted listings wait for the next run`);
-      summary.deferred += accepted.length;
+      log(`the nightly crawl is running; ${acceptedRows.length} accepted listings wait for the next run`);
+      summary.deferred += acceptedRows.length;
     } else {
-      const trailers = [...new Set(accepted.map(({ pr }) => coAuthorTrailer(pr.user.login, pr.user.id)).filter(Boolean))];
+      const numbers = [...new Set(acceptedRows.map(({ plan }) => `#${plan.s.number}`))];
+      const trailers = [...new Set(acceptedRows.map(({ plan }) => coAuthorTrailer(plan.s.user.login, plan.s.user.id)).filter(Boolean))];
       const text = [
-        `Add ${accepted.length === 1 ? "a community listing" : "community listings"} (${accepted.map(({ pr }) => `#${pr.number}`).join(", ")})`,
+        `Add ${acceptedRows.length === 1 ? "a community listing" : "community listings"} (${numbers.join(", ")})`,
         "",
-        ...accepted.map(({ pr, row }) => `- #${pr.number} ${row.entry.domain} (${row.prior ? "upgraded to verified" : `${row.entry.status}, ${row.entry.source}`})`),
+        ...acceptedRows.map(({ plan, row }) => `- #${plan.s.number} ${row.entry.domain} (${row.prior ? "upgraded to verified" : `${row.entry.status}, ${row.entry.source}`})`),
         "",
         "Landed by the listing intake job after the registry and live checks passed.",
         ...(trailers.length ? ["", ...trailers] : []),
@@ -223,56 +323,93 @@ export async function runIntake(deps: IntakeDeps, options: { dryRun: boolean; ma
       if (options.dryRun) {
         log(`would commit:\n${text}`);
       } else {
-        let ok = false;
-        try { ok = await deps.commit(text, accepted.map(({ row }) => row)); }
+        try { landed = await deps.commit(text, acceptedRows.map(({ row }) => row)); }
         catch (error) { log(`registry commit failed (${message(error)})`); }
-        if (ok) {
-          summary.landed = accepted.length;
-          for (const { pr, row } of accepted) {
-            closures.push({ pr, body: `Thanks. \`${row.entry.domain}\` passed the registry and live checks and is now on main, with you credited as a co-author. Your branch itself is not merged, because the nightly crawl rewrites \`${REGISTRY_PATH}\`.` });
-          }
-        } else {
+        if (landed) summary.landed = acceptedRows.length;
+        else {
           summary.commitFailed = true;
-          log("registry commit failed; the accepted PRs stay open for the next run");
+          log("registry commit failed; the accepted listings stay open for the next run");
         }
       }
     }
   }
 
-  for (const { pr, body } of closures) {
-    log(`#${pr.number}: ${options.dryRun ? "would close" : "closing"}`);
+  const closures: { s: Submission; body: string }[] = [];
+  for (const plan of plans) {
+    const { s } = plan;
+    // Accepted rows that are not on main yet: say nothing until they are. A dry run shows what it would say.
+    if (plan.accepted.length && !landed && !options.dryRun) continue;
+    const outcomes: RowOutcome[] = [...plan.accepted.map(({ row, text }) => ({ domain: row.entry.domain, text })), ...plan.outcomes];
+    const failed = outcomes.filter((o) => o.failed);
+    if (failed.length === 0) {
+      closures.push({ s, body: closeBody(s, outcomes, plan.accepted.length > 0) });
+      continue;
+    }
+    const retries = retriesOf.get(s.number) ?? 0;
+    // Rows not yet checked always earn a retry, so they are reached even beside a row that failed for good.
+    const transient = (failed.every((o) => o.failed!.transient) || failed.some((o) => o.unchecked)) && retries < MAX_RETRIES;
+    const reason = outcomes.length === 1
+      ? failed[0].text.replace(/^`[^`]*` cannot be landed( yet)? because /, "")
+      : `not every domain in it can be landed:\n\n${outcomes.map((o) => `- ${o.text}.`).join("\n")}${plan.accepted.length ? "\n\nThe rows landed now credit you as a co-author." : ""}\n\n`;
+    reviews.push({ s, review: { reason, retries: transient ? retries + 1 : null } });
+  }
+
+  for (const { s, body } of closures) {
+    log(`#${s.number}: ${options.dryRun ? "would close" : "closing"}`);
     if (options.dryRun) continue;
     try {
-      // Close first: a close marker on an open PR then always means it was reopened.
-      await deps.closePull(pr.number);
-      await deps.postComment(pr.number, `${closeMarker(pr.head.sha)}\n${body}`);
+      // Close first: a close marker on an open submission then always means it was reopened.
+      if (s.kind === "pull") await deps.closePull(s.number);
+      else await deps.closeIssue(s.number);
+      await deps.postComment(s.number, `${closeMarker(s.key)}\n${body}`);
       summary.closed++;
     } catch (error) {
       summary.errors++;
-      log(`#${pr.number}: close failed (${message(error)})`);
+      log(`#${s.number}: close failed (${message(error)})`);
     }
   }
 
-  for (const { pr, review } of reviews) {
-    log(`#${pr.number}: needs review (${review.reason})${review.retries !== null ? `, retry ${review.retries} of ${MAX_RETRIES} in a day` : ""}`);
+  for (const { s, review } of reviews) {
+    log(`#${s.number}: needs review (${review.reason.split("\n")[0]})${review.retries !== null ? `, retry ${review.retries} of ${MAX_RETRIES} in a day` : ""}`);
     summary.review++;
     if (options.dryRun) continue;
     try {
-      if (!pr.labels.some((label) => label.name === REVIEW_LABEL)) await deps.addLabel(pr.number, REVIEW_LABEL);
+      if (!hasLabel(s, REVIEW_LABEL)) await deps.addLabel(s.number, REVIEW_LABEL);
+      const fix = s.kind === "pull" ? "Push a fix" : "Edit the issue";
       const next = review.retries !== null
         ? `This may be temporary, so it will be checked again automatically within a day (check ${review.retries} of ${MAX_RETRIES}).`
-        : "Push a fix to run the checks again, or a maintainer will review it.";
-      const body = `${reviewMarker(pr.head.sha, review.retries)}\nThanks for the contribution. This PR cannot be landed automatically yet because ${review.reason}. ${next} One-row listing PRs that pass the checks in CONTRIBUTING.md are landed automatically.`;
-      // One comment per head commit, edited on each retry so its time records the last check.
-      const existing = mine.get(pr.number)?.find((c) => c.body?.includes(`<!-- ${MARK}:review:${pr.head.sha}:`));
+        : `${fix} to run the checks again, or a maintainer will review it.`;
+      const lead = review.reason.includes("\n") ? review.reason : `${review.reason}. `;
+      const body = `${reviewMarker(s.key, review.retries)}\nThanks for the contribution. This ${noun(s)} cannot be landed automatically yet because ${lead}${next} Listing PRs and Add-a-domain issues that pass the checks in CONTRIBUTING.md are landed automatically.`;
+      // One comment per head commit or body version, edited on each retry so its time records the last check.
+      const existing = mine.get(s.number)?.find((c) => c.body?.includes(`<!-- ${MARK}:review:${s.key}:`));
       if (existing) await deps.editComment(existing.id, body);
-      else await deps.postComment(pr.number, body);
+      else await deps.postComment(s.number, body);
     } catch (error) {
       summary.errors++;
-      log(`#${pr.number}: review flag failed (${message(error)})`);
+      log(`#${s.number}: review flag failed (${message(error)})`);
     }
   }
   return summary;
+}
+
+/** The closing comment: one sentence for one row, a list for several. */
+function closeBody(s: Submission, outcomes: RowOutcome[], landedNow: boolean): string {
+  const noun = s.kind === "pull" ? "PR" : "issue";
+  const branch = s.kind === "pull" ? ` Your branch itself is not merged, because the nightly crawl rewrites \`${REGISTRY_PATH}\`.` : "";
+  if (outcomes.length === 1) {
+    const [only] = outcomes;
+    if (landedNow) return `Thanks. ${only.text}, with you credited as a co-author.${branch}`;
+    if (!only.duplicate) return `Thanks. ${only.text}, so this ${noun} is closed.`;
+    return `Thanks. ${only.text}, so this ${noun} is closed as a duplicate. To upgrade an unclaimed listing, submit it as \`verified\` once \`/.well-known/agent.json\` validates. To correct an existing listing, open an issue.`;
+  }
+  return [
+    `Thanks. Every domain in this ${noun} is now listed:`,
+    "",
+    ...outcomes.map((o) => `- ${o.text}.`),
+    ...(landedNow ? ["", `The rows landed now credit you as a co-author.${branch}`] : []),
+    ...(outcomes.some((o) => o.duplicate) ? ["", "To correct an existing listing, open an issue."] : []),
+  ].join("\n");
 }
 
 /** Live evidence for one accepted row (see the header). */
@@ -347,12 +484,15 @@ function githubDeps(repo: string, token: string, registry: DomainEntry[]): Intak
     repo,
     registry,
     listPulls: () => listAll<PullRequest>("/pulls?state=open&base=main&sort=created&direction=asc", MAX_PR_PAGES),
+    // The issues API also lists PRs; runIntake drops them by their `pull_request` field.
+    listIssues: () => listAll<Issue>("/issues?state=open&sort=created&direction=asc", MAX_PR_PAGES),
     listFiles: async (pr) => (await listAll<PullRequestFile>(`/pulls/${pr}/files`, 1)).items,
-    listComments: (pr) => listAll<IssueComment>(`/issues/${pr}/comments`, MAX_COMMENT_PAGES),
-    postComment: async (pr, body) => { await gh(`/issues/${pr}/comments`, { method: "POST", body: JSON.stringify({ body }) }); },
+    listComments: (n) => listAll<IssueComment>(`/issues/${n}/comments`, MAX_COMMENT_PAGES),
+    postComment: async (n, body) => { await gh(`/issues/${n}/comments`, { method: "POST", body: JSON.stringify({ body }) }); },
     editComment: async (id, body) => { await gh(`/issues/comments/${id}`, { method: "PATCH", body: JSON.stringify({ body }) }); },
-    addLabel: async (pr, label) => { await gh(`/issues/${pr}/labels`, { method: "POST", body: JSON.stringify({ labels: [label] }) }); },
+    addLabel: async (n, label) => { await gh(`/issues/${n}/labels`, { method: "POST", body: JSON.stringify({ labels: [label] }) }); },
     closePull: async (pr) => { await gh(`/pulls/${pr}`, { method: "PATCH", body: JSON.stringify({ state: "closed" }) }); },
+    closeIssue: async (issue) => { await gh(`/issues/${issue}`, { method: "PATCH", body: JSON.stringify({ state: "closed", state_reason: "completed" }) }); },
     crawlRunning: () => crawlWorkflowActive(gh, Date.now()),
     evidence: liveEvidence,
     commit: (text, rows) => githubCommitFilesAtomically([REGISTRY_PATH], text, (remote) => {
