@@ -10,7 +10,7 @@ import {
   seedAddressVerifications,
   type Claim,
 } from "../lib/verification-model.ts";
-import { resolveNanoRpcUrl, verifyNanoAddressesIncremental } from "./nano-verifier.ts";
+import { classifyHistoryBlock, resolveNanoRpcUrl, verifyNanoAddressesIncremental } from "./nano-verifier.ts";
 
 // A real, public account (its history is on the Nano ledger); the chain below is a synthetic
 // stand-in for it so the tests stay offline and deterministic.
@@ -35,6 +35,8 @@ function historyEntry(block: Block, raw: boolean): Record<string, string> | null
   const kind = block.type;
   if (raw) {
     if (block.legacy) return { type: kind };
+    // "no-subtype": a state entry the node wrote without a subtype.
+    if (kind === "no-subtype") return { type: "state" };
     return { type: "state", subtype: kind === "open" ? "receive" : kind };
   }
   if (kind === "change" || kind === "epoch") return null;
@@ -136,7 +138,7 @@ test("a representative change or an epoch upgrade between receives does not stop
   assert.equal(r.lastTxHash, hash(4));
   assert.equal(r.lastScannedBlock, 5);
 
-  // Next run, cursor on the change block: the rest of the chain is still read.
+  // Next run, cursor 1 (the open block was counted): the read starts at the change block, and the rest of the chain is still read.
   const later = await verify(node([
     { type: "open", local_timestamp: T0 },
     { type: "change", local_timestamp: "1790104954" },
@@ -206,6 +208,52 @@ test("blocks above the confirmation height are never counted, and the cursor sto
   const bad = (await verify(odd.fetchStub, [{ address: ADDRESS, lastScannedBlock: null }])).get(ADDRESS)!;
   assert.equal(bad.scanComplete, false);
   assert.equal(bad.scanError, "unexpected_error");
+});
+
+test("classifyHistoryBlock: receives, other blocks, and the shapes it cannot place", () => {
+  for (const block of [{ type: "state", subtype: "receive" }, { type: "receive" }, { type: "open" }]) {
+    assert.equal(classifyHistoryBlock(block), "receive", JSON.stringify(block));
+  }
+  for (const block of [{ type: "state", subtype: "send" }, { type: "state", subtype: "change" }, { type: "state", subtype: "epoch" }, { type: "send" }, { type: "change" }]) {
+    assert.equal(classifyHistoryBlock(block), "other", JSON.stringify(block));
+  }
+  for (const block of [{ type: "state", subtype: "unknown" }, { type: "state" }, { type: "state", subtype: "" }, {}, { type: "epoch" }]) {
+    assert.equal(classifyHistoryBlock(block), "unknown", JSON.stringify(block));
+  }
+});
+
+test("a block whose subtype a pruning node cannot give, or a state entry with none, fails closed", async () => {
+  // A pruning node gives subtype `unknown` when it no longer holds the previous block: it may be a receive.
+  for (const kind of ["unknown", "no-subtype"]) {
+    const chain = node([
+      { type: "open", local_timestamp: T0 },
+      { type: kind, local_timestamp: "1790104954" },
+      { type: "receive", local_timestamp: T1 },
+    ]);
+    const r = (await verify(chain.fetchStub, [{ address: ADDRESS, lastScannedBlock: null }])).get(ADDRESS)!;
+    assert.deepEqual([r.scanComplete, r.scanError, r.totalTransactions, r.lastScannedBlock], [false, "unexpected_error", 0, null], kind);
+  }
+});
+
+test("an account opened by an epoch block counts the receives after it, not the epoch block", async () => {
+  const chain = node([
+    { type: "epoch", local_timestamp: T0 },
+    { type: "receive", local_timestamp: T1 },
+  ]);
+  const r = (await verify(chain.fetchStub, [{ address: ADDRESS, lastScannedBlock: null }])).get(ADDRESS)!;
+  assert.deepEqual([r.scanComplete, r.scanError, r.totalTransactions, r.firstTxTimestamp, r.lastTxHash, r.lastScannedBlock],
+    [true, undefined, 1, iso(T1), hash(2), 2]);
+});
+
+test("an empty history page below the confirmation height is an error, not the end of the chain", async () => {
+  // The node says 3 blocks are confirmed but its history stops after 2.
+  const chain = node([
+    { type: "receive", local_timestamp: T0 },
+    { type: "receive", local_timestamp: T1 },
+  ], 3);
+  const r = (await verify(chain.fetchStub, [{ address: ADDRESS, lastScannedBlock: null }])).get(ADDRESS)!;
+  assert.deepEqual([r.scanComplete, r.scanError, r.totalTransactions, r.lastScannedBlock], [false, "unexpected_error", 0, null]);
+  assert.deepEqual(chain.calls.filter((c) => c.action === "account_history").map((c) => c.offset), ["0", "2"]);
 });
 
 test("pages through a long chain with the offset as the cursor", async () => {

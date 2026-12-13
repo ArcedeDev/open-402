@@ -121,13 +121,20 @@ function isoFromSeconds(value: unknown): string | null {
 }
 
 /**
- * A block that credits the account: a state block of subtype `receive` (the node also gives a state
- * open block that subtype), or a legacy `receive` / `open` block. Change, epoch and send blocks are
- * not. A history read without `raw` names a receive `receive` as well, so that shape still counts.
+ * What a history entry read with `raw` is to the scan. `receive`: it credits the account - a state
+ * block of subtype `receive` (the node also gives a state open block that subtype), or a legacy
+ * `receive` / `open` block. `other`: a send, change or epoch block (an epoch block may also open an
+ * account at height 1). `unknown`: anything else - a pruning node gives a state block whose previous
+ * block it no longer holds the subtype `unknown`, and a state entry may carry no subtype. That block
+ * may be a receive, so the scan cannot count past it and fails closed instead of skipping it.
  */
-export function isReceiveBlock(block: Record<string, unknown>): boolean {
-  if (block.type === "state") return block.subtype === "receive";
-  return block.type === "receive" || block.type === "open";
+export function classifyHistoryBlock(block: Record<string, unknown>): "receive" | "other" | "unknown" {
+  if (block.type === "state") {
+    if (block.subtype === "receive") return "receive";
+    return block.subtype === "send" || block.subtype === "change" || block.subtype === "epoch" ? "other" : "unknown";
+  }
+  if (block.type === "receive" || block.type === "open") return "receive";
+  return block.type === "send" || block.type === "change" ? "other" : "unknown";
 }
 
 function nonNegativeInt(value: unknown): number | null {
@@ -231,7 +238,8 @@ async function verifyOne(
       break; // keep what earlier pages proved; the cursor stops at the last whole page
     }
     const blocks = Array.isArray(history.history) ? history.history as Array<Record<string, unknown>> : [];
-    if (blocks.length === 0) break;
+    // The confirmed height says blocks above the cursor exist; an empty page below it is not the end.
+    if (blocks.length === 0) return incomplete(input, "unexpected_error");
     for (const block of blocks) {
       const height = nonNegativeInt(block.height);
       // Strictly the next block of the chain: a gap or a repeat means the node answered something else.
@@ -239,8 +247,10 @@ async function verifyOne(
       // Blocks above the confirmation height are not counted yet; the next run takes them.
       if (height > confirmedHeight) break;
       if (block.confirmed === "false" || block.confirmed === false) return incomplete(input, "unexpected_error");
+      const kind = classifyHistoryBlock(block);
+      if (kind === "unknown") return incomplete(input, "unexpected_error");
       scanned = height;
-      if (!isReceiveBlock(block)) continue;
+      if (kind !== "receive") continue;
       if (typeof block.hash !== "string" || !/^[0-9A-Fa-f]{64}$/.test(block.hash)) return incomplete(input, "unexpected_error");
       received++;
       const at = isoFromSeconds(block.local_timestamp);
