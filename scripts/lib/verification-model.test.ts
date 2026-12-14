@@ -159,6 +159,28 @@ test("seedAddressVerifications dedupes shared addresses across domains", () => {
   assert.equal(addressVerifications.size, 1);
 });
 
+test("a Nano account declared as xrb_ and as nano_ is one address", () => {
+  const nano = "nano_3m8cz87zwxb1y16ob4bzp1eyek78qaig8ktohk7d45b18sh6u9exbowbnekr";
+  const xrb = nano.replace("nano_", "xrb_");
+  const manifest = (payout_address: string) => ({
+    payout_address,
+    payments: { x402: { networks: [{ network: "nano:mainnet", asset: "XNO" }] } },
+  });
+  const first = buildManifestClaims(manifest(nano), "2026-03-20", "2026-03-25T00:00:00.000Z");
+  const second = buildManifestClaims(manifest(xrb), "2026-03-21", "2026-03-25T00:00:00.000Z");
+  assert.equal(first[0].network, "nano:mainnet");
+  assert.equal(addressKey(first[0]), addressKey(second[0]));
+
+  const addressVerifications = seedAddressVerifications([...first, ...second], new Map());
+  assert.equal(addressVerifications.size, 1);
+  // One domain lists the account under both prefixes: one claim, not two.
+  assert.equal(mergeClaims(first, second).length, 1);
+
+  // Only a Nano claim's prefix is folded; the same text under another network keeps its key.
+  const other = { protocol: "x402", network: "base", asset: "USDC" };
+  assert.notEqual(addressKey({ ...other, address: xrb }), addressKey({ ...other, address: nano }));
+});
+
 test("buildVerificationStats counts authoritative, observed, and no-claim domains", () => {
   const manifestClaims = buildManifestClaims({
     payout_address: "0x1111111111111111111111111111111111111111",

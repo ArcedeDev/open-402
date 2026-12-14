@@ -169,12 +169,24 @@ export function isValidClaimAddress(
     : isValidEvmAddress(claim.address);
 }
 
+/**
+ * The address as a key part. `xrb_` and `nano_` spell the same Nano account (one public key, one
+ * checksum), so a Nano claim's key always uses `nano_`; otherwise one account declared both ways
+ * would be scanned twice and counted as two unique addresses, each shared by fewer domains.
+ */
+function keyAddress(value: Pick<Claim, "protocol" | "network" | "asset" | "address">): string {
+  const address = normalizeAddress(value.address).toLowerCase();
+  return address.startsWith("xrb_") && isNanoClaim(value.protocol, value.network, value.asset)
+    ? `nano_${address.slice(4)}`
+    : address;
+}
+
 export function claimKey(claim: Pick<Claim, "protocol" | "network" | "asset" | "address" | "claim_source">): string {
   return [
     normalizeProtocol(claim.protocol),
     normalizeNetwork(claim.network),
     normalizeAsset(claim.asset),
-    normalizeAddress(claim.address).toLowerCase(),
+    keyAddress(claim),
     claim.claim_source,
   ].join("|");
 }
@@ -187,7 +199,7 @@ export function addressKey(
     normalizeProtocol(value.protocol),
     normalizeNetwork(value.network),
     normalizeAsset(value.asset),
-    normalizeAddress(value.address).toLowerCase(),
+    keyAddress(value),
   ].join("|");
 }
 
