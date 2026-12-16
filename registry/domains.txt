@@ -23814,7 +23814,7 @@ dfb046bcf0be78.app.lhr.life | unclaimed | onchain-x402 | 2026-12-11
 dfcd6db28b50bc.app.lhr.life | unclaimed | onchain-x402 | 2026-12-11
 dfd3e6fa9843f1.app.lhr.life | unclaimed | onchain-x402 | 2026-12-11
 docmaker-2e42.onrender.com | unclaimed | onchain-x402 | 2026-12-11
-dzp-code-review.km4d2bccr6.workers.dev | unclaimed | onchain-x402 | 2026-12-11
+dzp-code-review.km4d2bccr6.workers.dev | verified | self | 2026-12-11
 e080249367b881.app.lhr.life | unclaimed | onchain-x402 | 2026-12-11
 e1cab383870276.app.lhr.life | unclaimed | onchain-x402 | 2026-12-11
 e22ba02ad58dd0.app.lhr.life | unclaimed | onchain-x402 | 2026-12-11
