@@ -34,6 +34,27 @@ test("buildManifestClaims prefers x402/base/USDC and marks valid claims pending"
   assert.equal(claims[0].verification_state, "pending");
 });
 
+test("buildManifestClaims takes the listed network the payout address belongs to", () => {
+  const nano = "nano_3m8cz87zwxb1y16ob4bzp1eyek78qaig8ktohk7d45b18sh6u9exbowbnekr";
+  const evm = "0x1111111111111111111111111111111111111111";
+  const base = { network: "base", asset: "USDC" };
+  const xno = { network: "nano:mainnet", asset: "XNO" };
+  const claim = (payout_address: string, networks: Array<Record<string, string>>) =>
+    buildManifestClaims({ payout_address, payments: { x402: { networks } } }, "2026-03-20", "2026-03-25T00:00:00.000Z")[0];
+
+  // A Nano payout listed after base/USDC is a Nano claim, not an invalid Base one.
+  for (const networks of [[base, xno], [xno, base]]) {
+    const nanoClaim = claim(nano, networks);
+    assert.deepEqual([nanoClaim.network, nanoClaim.asset, nanoClaim.verification_state], ["nano:mainnet", "XNO", "pending"]);
+    const evmClaim = claim(evm, networks);
+    assert.deepEqual([evmClaim.network, evmClaim.asset, evmClaim.verification_state], ["base", "USDC", "pending"]);
+  }
+
+  // An address no listed network accepts is still the first verifiable network, marked invalid.
+  const typo = claim("0x1234", [base, xno]);
+  assert.deepEqual([typo.network, typo.verification_state], ["base", "invalid"]);
+});
+
 test("buildWatcherClaims creates observed claims per address and ignores empties", () => {
   const claims = buildWatcherClaims("alpha.example", [
     {
