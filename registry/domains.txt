@@ -1,6 +1,6 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 32348
+# Total domains: 32349
 # Total endpoints: 16586
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
@@ -32434,3 +32434,4 @@ ylfla-87-81-236-67.free.pinggy.net | unclaimed | onchain-x402 | 2026-12-20
 zdorv-2a04-4e41-4c-3ed7--38c0-bed7.free.pinggy.net | unclaimed | onchain-x402 | 2026-12-20
 zknhs-2a04-4e41-20-4595--897d-4595.free.pinggy.net | unclaimed | onchain-x402 | 2026-12-20
 zoid-ledger-guard-x402.zoid-software.workers.dev | unclaimed | onchain-x402 | 2026-12-20
+windseed-pricing-access.stairbook.workers.dev | verified | self | 2026-12-20
