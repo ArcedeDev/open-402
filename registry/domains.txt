@@ -1,6 +1,6 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 33695
+# Total domains: 33696
 # Total endpoints: 16596
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
@@ -33782,3 +33782,4 @@ manteclaw-x402-xrpl.fly.dev | unclaimed | self | 2026-12-21
 x402-detector.khanhlinh-gw.workers.dev | unclaimed | self | 2026-12-21
 x402-supply.khanhlinh-gw.workers.dev | unclaimed | self | 2026-12-21
 manteclaw-x402-cardano.fly.dev | unclaimed | self | 2026-12-21
+x402-refcheck.khanhlinh-gw.workers.dev | unclaimed | self | 2026-12-21
