@@ -238,7 +238,7 @@ function baseClaim(
   return claim;
 }
 
-function deriveManifestPaymentTarget(manifest: Record<string, unknown>): {
+function deriveManifestPaymentTarget(manifest: Record<string, unknown>, address: string): {
   protocol: string;
   network: string;
   asset: string;
@@ -293,9 +293,14 @@ function deriveManifestPaymentTarget(manifest: Record<string, unknown>): {
     }
   }
 
-  const preferred = candidates.find((candidate) =>
+  // The manifest has one payout address but may list several networks. Of the verifiable ones,
+  // take the network that address belongs to: a nano_ payout listed after base/USDC is a Nano
+  // claim, not a Base claim with a malformed address.
+  const supported = candidates.filter((candidate) =>
     isVerifierSupported(candidate.protocol, candidate.network, candidate.asset)
   );
+  const preferred = supported.find((candidate) => isValidClaimAddress({ ...candidate, address }))
+    ?? supported[0];
   if (preferred) return preferred;
 
   return candidates[0] || {
@@ -314,7 +319,7 @@ export function buildManifestClaims(
   const payoutAddress = typeof manifest.payout_address === "string" ? manifest.payout_address : "";
   if (!payoutAddress.trim()) return [];
 
-  const target = deriveManifestPaymentTarget(manifest);
+  const target = deriveManifestPaymentTarget(manifest, normalizeAddress(payoutAddress));
   return [
     baseClaim({
       protocol: target.protocol,
