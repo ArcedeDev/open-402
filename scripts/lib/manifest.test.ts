@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { crawlDomain, isPublicAddress, isPublicDomain, isX402Challenge, probeX402Discovery, validateManifest } from "./manifest.ts";
+import { crawlDomain, isPublicAddress, isPublicDomain, isX402Challenge, pathsOnHost, probeX402Discovery, validateManifest } from "./manifest.ts";
 
 const domain = "api.vendor.io";
 const manifest = { version: "1.3", origin: domain, payout_address: "0x1111111111111111111111111111111111111111" };
@@ -154,6 +154,34 @@ test("x402 evidence: an x402 challenge at the root or on a listed resource of th
   const post = transport([{ status: 404 }, { body: listed }, { status: 405 }, { status: 402, body: "", headers: { "payment-required": v2Header } }]);
   assert.deepEqual(await probeX402Discovery(domain, post.options), { success: true });
   assert.deepEqual(post.methods, ["GET", "GET", "GET", "POST"]);
+});
+
+test("a route the submission names on this host is tried before the discovery document", async () => {
+  const get = transport([{ status: 404 }, { status: 402, body: v1 }]);
+  assert.deepEqual(await probeX402Discovery(domain, get.options, ["/audit"]), { success: true });
+  assert.deepEqual(get.calls, [`https://${domain}/`, `https://${domain}/audit`]);
+
+  const post = transport([{ status: 404 }, { status: 405 }, { status: 402, body: v1 }]);
+  assert.deepEqual(await probeX402Discovery(domain, post.options, ["/verify"]), { success: true });
+  assert.deepEqual(post.methods, ["GET", "GET", "POST"]);
+
+  // A named route without a challenge proves nothing, and is not asked again when the document lists it too.
+  const listed = JSON.stringify({ resources: [`https://${domain}/free`] });
+  const free = transport([{ status: 404 }, { body: "{}" }, { body: listed }]);
+  assert.deepEqual(await probeX402Discovery(domain, free.options, ["/free"]), { success: false, error: "no_x402_challenge", transient: false });
+  assert.equal(free.calls.length, 3);
+});
+
+test("a discovery path that answers with the challenge itself is evidence; a bare 402 there is not", async () => {
+  assert.deepEqual(await probeX402Discovery(domain, transport([{ status: 404 }, { status: 402, body: v1 }]).options), { success: true });
+  assert.deepEqual(await probeX402Discovery(domain, transport([{ status: 404 }, { status: 402, body: "pay" }]).options), { success: false, error: "HTTP 402", transient: false });
+});
+
+test("named paths come from this host only, without surrounding prose", () => {
+  const text = `Paid: https://${domain}/audit?x=1 - see [docs](https://${domain}/docs), \`https://${domain}/paid\`. Also https://other.io/x, https://${domain}/, https://${domain}/.well-known/x402 and https://${domain}/fourth`;
+  assert.deepEqual(pathsOnHost(text, domain), ["/audit", "/docs", "/paid"]);
+  assert.deepEqual(pathsOnHost(`https://${domain}.evil.io/a https://evil.io/https://${domain}/b http://${domain}/c`, domain), []);
+  assert.deepEqual(pathsOnHost(`https://${domain}/${")".repeat(60_000)}a https://${domain}/ok`, domain), ["/ok"]);
 });
 
 test("x402 evidence is refused for bare 402s, documents alone, other hosts and blocked targets", async () => {

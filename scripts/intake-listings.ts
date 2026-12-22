@@ -42,7 +42,7 @@ import { createHash } from "node:crypto";
 import { appendFile, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { githubCommitFilesAtomically } from "./crawl.ts";
-import { crawlDomain, isTransientFetchError, probeX402Discovery } from "./lib/manifest.ts";
+import { crawlDomain, isTransientFetchError, pathsOnHost, probeX402Discovery } from "./lib/manifest.ts";
 import { parseDomainsTxt, type DomainEntry } from "./lib/registry-utils.ts";
 import { applyRows, classifyIssue, classifyPullRequest, coAuthorTrailer, CONTRIBUTOR_SOURCES, isAddDomainForm, REGISTRY_PATH, type Decision, type IntakeRow, type PullRequestFile } from "./lib/listing-intake.ts";
 
@@ -70,6 +70,7 @@ export interface PullRequest {
   head: { sha: string; repo: { full_name: string } | null };
   base: { ref: string };
   labels: { name: string }[];
+  body?: string | null;
 }
 
 export interface Issue {
@@ -106,7 +107,8 @@ export interface IntakeDeps {
   closePull(pr: number): Promise<void>;
   closeIssue(issue: number): Promise<void>;
   crawlRunning(): Promise<boolean>;
-  evidence(entry: DomainEntry): Promise<Evidence>;
+  /** `named` holds the paths on this domain that the submission's own text names. */
+  evidence(entry: DomainEntry, named: string[]): Promise<Evidence>;
   /** Commit the rows to main; true once they are on main. */
   commit(message: string, rows: IntakeRow[]): Promise<boolean>;
   now(): number;
@@ -135,7 +137,10 @@ interface Submission {
 }
 
 const MARK = "open402-intake";
-const reviewMarker = (key: string, retries: number | null) => `<!-- ${MARK}:review:${key}:${retries === null ? "final" : `retry:${retries}`} -->`;
+/** Bump when the live checks accept more, so submissions parked by the older checks are checked once more. */
+const CHECKS = "v2";
+const reviewPrefix = (key: string) => `<!-- ${MARK}:review:${CHECKS}:${key}:`;
+const reviewMarker = (key: string, retries: number | null) => `${reviewPrefix(key)}${retries === null ? "final" : `retry:${retries}`} -->`;
 const closeMarker = (key: string) => `<!-- ${MARK}:closed:${key} -->`;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const bodyKey = (body: string) => `body-${createHash("sha256").update(body).digest("hex").slice(0, 16)}`;
@@ -160,7 +165,7 @@ export async function runIntake(deps: IntakeDeps, options: { dryRun: boolean; ma
   const pulls: Submission[] = listedPulls.items
     .filter((pr) => !pr.draft && pr.base.ref === "main" && pr.user.type !== "Bot"
       && pr.head.repo !== null && pr.head.repo.full_name !== deps.repo && !hasLabel(pr, HOLD_LABEL))
-    .map((pr) => ({ kind: "pull", number: pr.number, created_at: pr.created_at, user: pr.user, labels: pr.labels, key: pr.head.sha, body: "" }));
+    .map((pr) => ({ kind: "pull", number: pr.number, created_at: pr.created_at, user: pr.user, labels: pr.labels, key: pr.head.sha, body: pr.body ?? "" }));
   let issues: Submission[] = [];
   try {
     const listedIssues = await deps.listIssues();
@@ -209,7 +214,7 @@ export async function runIntake(deps: IntakeDeps, options: { dryRun: boolean; ma
       const comments = mine.get(s.number)!;
       const marked = (marker: string) => comments.find((c) => c.body?.includes(marker));
       if (marked(reviewMarker(s.key, null))) continue; // Told already; waits for a push, an edit or a maintainer.
-      const retry = marked(`<!-- ${MARK}:review:${s.key}:retry:`);
+      const retry = marked(`${reviewPrefix(s.key)}retry:`);
       const retries = retry ? Number((retry.body ?? "").match(/:retry:(\d+) -->/)?.[1] ?? MAX_RETRIES) : 0;
       if (retry && deps.now() - (Date.parse(retry.updated_at) || 0) < RETRY_AFTER_MS) continue;
       retriesOf.set(s.number, retries);
@@ -267,14 +272,15 @@ export async function runIntake(deps: IntakeDeps, options: { dryRun: boolean; ma
           continue;
         }
         summary.probes++;
-        let evidence = await deps.evidence(entry);
+        const named = pathsOnHost(s.body, entry.domain);
+        let evidence = await deps.evidence(entry, named);
         let accepted: IntakeRow | null = evidence.ok ? row.row : null;
         let text = `\`${entry.domain}\` passed the registry and live checks and is now on main`;
         if (!evidence.ok && !evidence.transient && entry.status === "verified") {
           if (row.mode === "add") {
             // It may take 402 payments without a valid manifest yet: list it as unclaimed rather than not at all.
             summary.probes++;
-            evidence = await deps.evidence({ ...entry, status: "unclaimed" });
+            evidence = await deps.evidence({ ...entry, status: "unclaimed" }, named);
             if (evidence.ok) {
               accepted = { entry: { ...entry, status: "unclaimed" }, prior: null };
               text = `\`${entry.domain}\` takes 402 payments and is now on main as \`unclaimed\`, because its \`/.well-known/agent.json\` did not validate`;
@@ -382,7 +388,7 @@ export async function runIntake(deps: IntakeDeps, options: { dryRun: boolean; ma
       const lead = review.reason.includes("\n") ? review.reason : `${review.reason}. `;
       const body = `${reviewMarker(s.key, review.retries)}\nThanks for the contribution. This ${noun(s)} cannot be landed automatically yet because ${lead}${next} Listing PRs and Add-a-domain issues that pass the checks in CONTRIBUTING.md are landed automatically.`;
       // One comment per head commit or body version, edited on each retry so its time records the last check.
-      const existing = mine.get(s.number)?.find((c) => c.body?.includes(`<!-- ${MARK}:review:${s.key}:`));
+      const existing = mine.get(s.number)?.find((c) => c.body?.includes(reviewPrefix(s.key)));
       if (existing) await deps.editComment(existing.id, body);
       else await deps.postComment(s.number, body);
     } catch (error) {
@@ -413,13 +419,13 @@ function closeBody(s: Submission, outcomes: RowOutcome[], landedNow: boolean): s
 }
 
 /** Live evidence for one accepted row (see the header). */
-export async function liveEvidence(entry: DomainEntry): Promise<Evidence> {
+export async function liveEvidence(entry: DomainEntry, named: string[] = []): Promise<Evidence> {
   const manifest = await crawlDomain(entry.domain);
   if (manifest.success) return { ok: true };
   if (entry.status === "verified") {
     return { ok: false, transient: isTransientFetchError(manifest.error), reason: `the live manifest check failed (${manifest.error}); use \`unclaimed\` until a valid manifest is served` };
   }
-  const discovery = await probeX402Discovery(entry.domain);
+  const discovery = await probeX402Discovery(entry.domain, {}, named);
   if (discovery.success) return { ok: true };
   return {
     ok: false,

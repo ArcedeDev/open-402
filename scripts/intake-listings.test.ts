@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { MAX_PROBES_PER_AUTHOR, MAX_RETRIES, RETRY_AFTER_MS, RUN_BUDGET_MS, crawlWorkflowActive, runIntake, type Evidence, type IntakeDeps, type Issue, type IssueComment, type PullRequest } from "./intake-listings.ts";
 import { parseDomainsTxt } from "./lib/registry-utils.ts";
 import type { PullRequestFile } from "./lib/listing-intake.ts";
@@ -138,7 +139,7 @@ test("defers when the queue is incomplete or beyond a single page", async () => 
 });
 
 test("a final review marker for the current head skips the PR; a new push re-checks it", async () => {
-  const marker = (sha: string): IssueComment[] => [{ id: 9, body: `<!-- open402-intake:review:${sha}:final -->\nx`, updated_at: "2026-11-26T00:00:00Z", user: BOT }];
+  const marker = (sha: string): IssueComment[] => [{ id: 9, body: `<!-- open402-intake:review:v2:${sha}:final -->\nx`, updated_at: "2026-11-26T00:00:00Z", user: BOT }];
   const same = world([pr(1, "gamma.dev")], { comments: { 1: marker("sha1") } });
   await run(same.deps);
   assert.deepEqual(same.probed, []);
@@ -149,7 +150,7 @@ test("a final review marker for the current head skips the PR; a new push re-che
 
 test("only this job's own comments count as markers", async () => {
   const forged: IssueComment[] = [
-    { id: 1, body: "<!-- open402-intake:review:sha1:final -->", updated_at: "2026-11-26T00:00:00Z", user: { login: "mallory", type: "User" } },
+    { id: 1, body: "<!-- open402-intake:review:v2:sha1:final -->", updated_at: "2026-11-26T00:00:00Z", user: { login: "mallory", type: "User" } },
     { id: 2, body: "<!-- open402-intake:closed:sha1 -->", updated_at: "2026-11-26T00:00:00Z", user: { login: "mallory", type: "User" } },
   ];
   const w = world([pr(1, "gamma.dev")], { comments: { 1: forged } });
@@ -161,11 +162,11 @@ test("a temporary failure is retried after a day, editing the same comment inste
   const temporary = (): Evidence => ({ ok: false, transient: true, reason: "the host timed out" });
   const first = world([pr(1, "gamma.dev")], { evidence: temporary });
   await run(first.deps);
-  assert.deepEqual(first.effects, ["label #1 needs-review", "comment #1 <!-- open402-intake:review:sha1:retry:1 -->"]);
+  assert.deepEqual(first.effects, ["label #1 needs-review", "comment #1 <!-- open402-intake:review:v2:sha1:retry:1 -->"]);
 
   const recent = new Date(NOW - RETRY_AFTER_MS / 2).toISOString();
   const old = new Date(NOW - RETRY_AFTER_MS - 1).toISOString();
-  const comment = (at: string): IssueComment[] => [{ id: 7, body: "<!-- open402-intake:review:sha1:retry:1 -->\nx", updated_at: at, user: BOT }];
+  const comment = (at: string): IssueComment[] => [{ id: 7, body: "<!-- open402-intake:review:v2:sha1:retry:1 -->\nx", updated_at: at, user: BOT }];
   const labelled = { labels: [{ name: "needs-review" }] };
   const soon = world([pr(1, "gamma.dev", 1, labelled)], { evidence: temporary, comments: { 1: comment(recent) } });
   await run(soon.deps);
@@ -173,14 +174,14 @@ test("a temporary failure is retried after a day, editing the same comment inste
   const later = world([pr(1, "gamma.dev", 1, labelled)], { evidence: temporary, comments: { 1: comment(old) } });
   await run(later.deps);
   assert.deepEqual(later.probed, ["gamma.dev"]);
-  assert.deepEqual(later.effects, ["edit 7 <!-- open402-intake:review:sha1:retry:2 -->"]);
+  assert.deepEqual(later.effects, ["edit 7 <!-- open402-intake:review:v2:sha1:retry:2 -->"]);
   const healed = world([pr(1, "gamma.dev", 1, labelled)], { comments: { 1: comment(old) } });
   await run(healed.deps);
   assert.deepEqual(healed.committed, [["gamma.dev"]]);
 });
 
 test("one author cannot spend more than their share of probes, and fresh PRs go first", async () => {
-  const checked = (n: number): IssueComment[] => [{ id: n, body: `<!-- open402-intake:review:old${n}:final -->`, updated_at: "2026-11-27T09:00:00Z", user: BOT }];
+  const checked = (n: number): IssueComment[] => [{ id: n, body: `<!-- open402-intake:review:v2:old${n}:final -->`, updated_at: "2026-11-27T09:00:00Z", user: BOT }];
   const spam = [1, 2, 3, 4, 5].map((n) => pr(n, `spam${n}.dev`, 666));
   const comments = Object.fromEntries(spam.map((p) => [p.number, checked(p.number)]));
   const w = world([...spam, pr(9, "fresh.dev", 7)], { comments, evidence: () => ({ ok: false, transient: false, reason: "no" }) });
@@ -193,14 +194,14 @@ test("a PR reopened after the job closed it goes to a maintainer instead of bein
   const closed: IssueComment[] = [{ id: 3, body: "<!-- open402-intake:closed:sha1 -->\nThanks.", updated_at: "2026-11-26T00:00:00Z", user: BOT }];
   const w = world([pr(1, "alpha.dev")], { comments: { 1: closed } });
   await run(w.deps);
-  assert.deepEqual(w.effects, ["label #1 needs-review", "comment #1 <!-- open402-intake:review:sha1:final -->"]);
+  assert.deepEqual(w.effects, ["label #1 needs-review", "comment #1 <!-- open402-intake:review:v2:sha1:final -->"]);
 });
 
 test("two open PRs for one new domain land once; the other is re-checked later and closed", async () => {
   const w = world([pr(1, "gamma.dev"), pr(2, "gamma.dev")]);
   await run(w.deps);
   assert.deepEqual(w.committed, [["gamma.dev"]]);
-  assert.ok(w.effects.includes("comment #2 <!-- open402-intake:review:sha2:retry:1 -->"));
+  assert.ok(w.effects.includes("comment #2 <!-- open402-intake:review:v2:sha2:retry:1 -->"));
 });
 
 test("drafts, bots, held PRs and branches of the repo itself are ignored", async () => {
@@ -218,10 +219,10 @@ test("drafts, bots, held PRs and branches of the repo itself are ignored", async
 
 test("temporary failures stop being retried after the last allowed retry", async () => {
   const old = new Date(NOW - RETRY_AFTER_MS - 1).toISOString();
-  const comments = { 1: [{ id: 7, body: `<!-- open402-intake:review:sha1:retry:${MAX_RETRIES} -->\nx`, updated_at: old, user: BOT }] };
+  const comments = { 1: [{ id: 7, body: `<!-- open402-intake:review:v2:sha1:retry:${MAX_RETRIES} -->\nx`, updated_at: old, user: BOT }] };
   const w = world([pr(1, "gamma.dev", 1, { labels: [{ name: "needs-review" }] })], { comments, evidence: () => ({ ok: false, transient: true, reason: "dns" }) });
   await run(w.deps);
-  assert.deepEqual(w.effects, ["edit 7 <!-- open402-intake:review:sha1:final -->"]);
+  assert.deepEqual(w.effects, ["edit 7 <!-- open402-intake:review:v2:sha1:final -->"]);
 });
 
 test("a PR with too many comments to read them all is left alone", async () => {
@@ -254,7 +255,7 @@ test("a PR with several rows lands each row that passes and names the one that d
   assert.equal(s.landed, 1);
   assert.ok(!w.effects.includes("close #1"), "stays open while a row cannot land");
   assert.ok(w.effects.includes("label #1 needs-review"));
-  assert.match(comments[0], /review:sha1:final/);
+  assert.match(comments[0], /review:v2:sha1:final/);
   assert.match(comments[0], /`gamma\.dev` passed the registry and live checks and is now on main/);
   assert.match(comments[0], /`delta\.dev` cannot be landed yet because no live 402/);
   assert.match(comments[0], /`alpha\.dev` is already listed/);
@@ -295,10 +296,10 @@ test("a submission with rows that cannot land lands the rest at once and is told
   assert.match(bodies[0], /`bad1\.dev` cannot be landed yet/);
   assert.match(bodies[0], /`bad2\.dev` cannot be landed yet/);
   assert.match(bodies[0], /`good\.dev` passed the registry and live checks and is now on main/);
-  const key = (bodies[0].match(/review:(body-[0-9a-f]{16}):final/) ?? [])[1];
+  const key = (bodies[0].match(/review:v2:(body-[0-9a-f]{16}):final/) ?? [])[1];
   const again = world([], {
     issues: [issue(7, "bad1.dev bad2.dev good.dev")],
-    comments: { 7: [{ id: 1, body: `<!-- open402-intake:review:${key}:final -->`, updated_at: "2026-11-26T00:00:00Z", user: BOT }] },
+    comments: { 7: [{ id: 1, body: `<!-- open402-intake:review:v2:${key}:final -->`, updated_at: "2026-11-26T00:00:00Z", user: BOT }] },
   });
   await run(again.deps);
   assert.deepEqual(again.probed, [], "told once; waits for an edit or a maintainer");
@@ -368,13 +369,13 @@ test("issues that are PRs, other issues, bots and held issues are ignored", asyn
 });
 
 test("an issue told it cannot land is checked again once its body is edited", async () => {
-  const told = (key: string): IssueComment => ({ id: 9, body: `<!-- open402-intake:review:${key}:final -->`, updated_at: "2026-11-26T00:00:00Z", user: BOT });
+  const told = (key: string): IssueComment => ({ id: 9, body: `<!-- open402-intake:review:v2:${key}:final -->`, updated_at: "2026-11-26T00:00:00Z", user: BOT });
   // First run: the domain has no evidence, so the issue gets a final review marker.
   const first = world([], { issues: [issue(7, "gamma.dev")], evidence: () => ({ ok: false, transient: false, reason: "no live 402" }) });
   const bodies: string[] = [];
   first.deps.postComment = async (_n, body) => { bodies.push(body); };
   await run(first.deps);
-  const key = /review:(body-[0-9a-f]{16}):final/.exec(bodies[0])![1];
+  const key = /review:v2:(body-[0-9a-f]{16}):final/.exec(bodies[0])![1];
   // Unchanged body: skipped. Edited body: probed again.
   const same = world([], { issues: [issue(7, "gamma.dev")], comments: { 7: [told(key)] } });
   await run(same.deps);
@@ -441,4 +442,21 @@ test("rows of a submission dropped after an error do not block another submissio
   await run(w.deps);
   assert.deepEqual(w.committed, [["good.dev"]]);
   assert.ok(w.effects.includes("close issue #61"));
+});
+
+test("the paid routes an issue names reach the live check, and a review by older checks does not block it", async () => {
+  const form = issue(7, "gamma.dev");
+  form.body += "\n\n### Additional context\n\nPaid route: https://gamma.dev/audit - 0.01 USDC. Also https://other.dev/x";
+  const key = `body-${createHash("sha256").update(form.body!).digest("hex").slice(0, 16)}`;
+  const told = (marker: string): IssueComment => ({ id: 9, body: marker, updated_at: "2026-11-26T00:00:00Z", user: BOT });
+  const named: string[][] = [];
+  const world7 = (marker: string) => {
+    const w = world([], { issues: [form], comments: { 7: [told(marker)] } });
+    w.deps.evidence = async (_entry, paths) => { named.push(paths); return { ok: true }; };
+    return w;
+  };
+  assert.equal((await run(world7(`<!-- open402-intake:review:v2:${key}:final -->`).deps)).landed, 0);
+  assert.deepEqual(named, []);
+  assert.equal((await run(world7(`<!-- open402-intake:review:${key}:final -->`).deps)).landed, 1);
+  assert.deepEqual(named, [["/audit"]]);
 });

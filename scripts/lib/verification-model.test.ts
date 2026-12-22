@@ -55,6 +55,17 @@ test("buildManifestClaims takes the listed network the payout address belongs to
   assert.deepEqual([typo.network, typo.verification_state], ["base", "invalid"]);
 });
 
+test("flat network and asset fields count when a payment config has no networks list", () => {
+  const claim = (payments: Record<string, unknown>) =>
+    buildManifestClaims({ payout_address: "0x1111111111111111111111111111111111111111", payments }, "2026-03-20", "2026-03-25T00:00:00.000Z")[0];
+  const flat = claim({ x402: { supported: true, network: "base", asset: "USDC" } });
+  assert.deepEqual([flat.network, flat.asset, flat.verification_state, flat.source_detail], ["base", "USDC", "pending", "manifest.payments.x402"]);
+  // A networks list wins over the flat fields, as the schema says.
+  const both = claim({ x402: { supported: true, network: "solana", asset: "SOL", networks: [{ network: "base", asset: "USDC" }] } });
+  assert.deepEqual([both.network, both.source_detail], ["base", "manifest.payments.x402.networks"]);
+  assert.equal(claim({ x402: { supported: true } }).network, "unknown");
+});
+
 test("buildWatcherClaims creates observed claims per address and ignores empties", () => {
   const claims = buildWatcherClaims("alpha.example", [
     {
