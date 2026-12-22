@@ -70,7 +70,7 @@ body:
     id: notes
     attributes:
       label: Additional context
-      description: Anything else we should know — description of the API, link to docs, etc.
+      description: The full URL of a paid route, so the automatic check can find it (e.g., `https://api.example.com/v1/quote`), and anything else we should know.
     validations:
       required: false
 

@@ -110,12 +110,12 @@ test("Nano manifest served from another origin or with malformed networks is rej
   assert.deepEqual(validateManifest(noAsset, domain), { success: false, error: "invalid_manifest" });
 });
 
-test("flat network/asset declaration is valid but does not carry Nano metadata into the claim", async () => {
+test("flat network/asset declaration is valid and carries Nano metadata into a pending claim", async () => {
   const manifest = load();
   manifest.payments = { x402: { recipient: manifest.payout_address, network: "nano:mainnet", asset: "XNO" } };
   assert.equal(validateManifest(manifest, domain).success, true);
   const entry = await index(manifest);
-  assert.deepEqual([entry.claims[0].network, entry.claims[0].asset], ["unknown", "UNKNOWN"]);
-  assert.equal(entry.claims[0].verification_state, "unsupported");
-  assert.equal(entry.networks.includes("nano:mainnet"), false);
+  assert.deepEqual([entry.claims[0].network, entry.claims[0].asset], ["nano:mainnet", "XNO"]);
+  assert.equal(entry.claims[0].verification_state, "pending");
+  assert.deepEqual([entry.networks, entry.assets], [["nano:mainnet"], ["XNO"]]);
 });

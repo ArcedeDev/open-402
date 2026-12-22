@@ -238,6 +238,19 @@ function baseClaim(
   return claim;
 }
 
+/**
+ * The networks one payment config declares: its `networks` list or, when there is none, the flat
+ * `network` and `asset` fields the schema allows for a single-network provider.
+ */
+export function declaredNetworks(config: unknown): Record<string, unknown>[] {
+  if (!config || typeof config !== "object" || Array.isArray(config)) return [];
+  const fields = config as Record<string, unknown>;
+  if (Array.isArray(fields.networks) && fields.networks.length) {
+    return fields.networks.filter((n): n is Record<string, unknown> => n !== null && typeof n === "object" && !Array.isArray(n));
+  }
+  return typeof fields.network === "string" ? [{ network: fields.network, asset: fields.asset }] : [];
+}
+
 function deriveManifestPaymentTarget(manifest: Record<string, unknown>, address: string): {
   protocol: string;
   network: string;
@@ -250,7 +263,8 @@ function deriveManifestPaymentTarget(manifest: Record<string, unknown>, address:
   if (payments && typeof payments === "object") {
     for (const [protocol, config] of Object.entries(payments)) {
       const normalizedProtocol = normalizeProtocol(protocol);
-      const networks = Array.isArray(config?.networks) ? config.networks as Record<string, unknown>[] : [];
+      const networks = declaredNetworks(config);
+      const listed = Array.isArray(config?.networks) && config.networks.length > 0;
       if (networks.length === 0) {
         candidates.push({
           protocol: normalizedProtocol,
@@ -260,12 +274,11 @@ function deriveManifestPaymentTarget(manifest: Record<string, unknown>, address:
         });
       }
       for (const networkConfig of networks) {
-        if (!networkConfig || typeof networkConfig !== "object" || Array.isArray(networkConfig)) continue;
         candidates.push({
           protocol: normalizedProtocol,
           network: normalizeNetwork(typeof networkConfig.network === "string" ? networkConfig.network : "unknown"),
           asset: normalizeAsset(typeof networkConfig.asset === "string" ? networkConfig.asset : "unknown"),
-          source_detail: `manifest.payments.${normalizedProtocol}.networks`,
+          source_detail: `manifest.payments.${normalizedProtocol}${listed ? ".networks" : ""}`,
         });
       }
     }
@@ -273,7 +286,8 @@ function deriveManifestPaymentTarget(manifest: Record<string, unknown>, address:
 
   const legacyX402 = manifest.x402 as Record<string, unknown> | undefined;
   if (legacyX402 && typeof legacyX402 === "object" && legacyX402.supported) {
-    const legacyNetworks = Array.isArray(legacyX402.networks) ? legacyX402.networks as Record<string, unknown>[] : [];
+    const legacyNetworks = declaredNetworks(legacyX402);
+    const listed = Array.isArray(legacyX402.networks) && legacyX402.networks.length > 0;
     if (legacyNetworks.length === 0) {
       candidates.push({
         protocol: "x402",
@@ -283,12 +297,11 @@ function deriveManifestPaymentTarget(manifest: Record<string, unknown>, address:
       });
     }
     for (const networkConfig of legacyNetworks) {
-      if (!networkConfig || typeof networkConfig !== "object" || Array.isArray(networkConfig)) continue;
       candidates.push({
         protocol: "x402",
         network: normalizeNetwork(typeof networkConfig.network === "string" ? networkConfig.network : "unknown"),
         asset: normalizeAsset(typeof networkConfig.asset === "string" ? networkConfig.asset : "unknown"),
-        source_detail: "manifest.x402.networks",
+        source_detail: listed ? "manifest.x402.networks" : "manifest.x402",
       });
     }
   }

@@ -136,7 +136,9 @@ export async function fetchPublicJson(domain: string, path: string, options: Cra
         res.on("data", (chunk: Buffer) => {
           bytes += chunk.length;
           if (bytes > maxBytes) {
-            res.destroy(new Error("too_large"));
+            // Reject first: destroying the response also emits "aborted", which would hide the cause.
+            reject(new Error("too_large"));
+            res.destroy();
             return;
           }
           chunks.push(chunk);
@@ -215,42 +217,59 @@ export function isX402Challenge(response: PublicFetchResult): boolean {
   catch { return false; }
 }
 
-/**
- * Evidence that an unclaimed listing is a live x402 service: its root, or one of the first three
- * resources its `/.well-known/x402` discovery document lists on the same host, answers with an
- * x402 challenge (see isX402Challenge). A discovery document alone is not enough. Every request
- * goes through the guarded fetch above, a redirect to another host does not count, a resource that
- * refuses GET with 405 is asked once more with an empty JSON POST, and at most eight requests are made.
- */
 /** Errors that say nothing about the service itself: worth another try later. */
 export function isTransientFetchError(error: string | undefined): boolean {
   return error === "timeout" || error === "request_failed" || error === "body_aborted" || /^HTTP (429|5\d\d)$/.test(error ?? "");
 }
 
-export async function probeX402Discovery(domain: string, overrides: CrawlOptions = {}): Promise<{ success: boolean; error?: string; transient?: boolean }> {
-  // Evidence must come from the listed host itself, not from wherever it redirects.
-  const options: CrawlOptions = { sameHostRedirect: true, accept402: true, ...overrides };
-  if (isX402Challenge(await fetchPublicJson(domain, "/", options))) return { success: true };
-  // Discovery files list every resource, so they run larger than manifests.
-  const response = await fetchPublicJson(domain, "/.well-known/x402", { maxBytes: 1_000_000, anyContentType: true, ...options, accept402: false });
-  if (!response.success) return { success: false, error: response.error, transient: isTransientFetchError(response.error) };
-
+/** The first three distinct paths, other than the root and `/.well-known/`, that `text` names on this host. */
+export function pathsOnHost(text: string, domain: string): string[] {
   const paths = new Set<string>();
-  for (const match of (response.body ?? "").matchAll(/https:\/\/[^\s"'<>\\]+/g)) {
+  for (const match of text.matchAll(/https:\/\/[^\s"'<>\\`]+/g)) {
+    if (match[0].length > 2_048) continue; // Not a route anyone names; keeps the trim below cheap.
     try {
-      const url = new URL(match[0]);
-      if (url.hostname === domain && url.pathname !== "/" && !url.pathname.startsWith("/.well-known/")) paths.add(url.pathname);
+      // In prose a URL may be followed by punctuation or close a Markdown link.
+      const url = new URL(match[0].replace(/[)\]}.,;:!*]+$/, ""));
+      if (url.hostname === domain.toLowerCase() && url.pathname !== "/" && !url.pathname.startsWith("/.well-known/")) paths.add(url.pathname);
     } catch { /* not a URL */ }
     if (paths.size === 3) break;
   }
-  if (!paths.size) return { success: false, error: "no_listed_resource" };
+  return [...paths];
+}
+
+/**
+ * Evidence that an unclaimed listing is a live x402 service: its root, one of the routes the
+ * submission names (`named`), its `/.well-known/x402`, or one of the first three resources that
+ * discovery document lists on the same host, answers with an x402 challenge (see isX402Challenge).
+ * A discovery document alone is not enough. Every request goes through the guarded fetch above, a
+ * redirect to another host does not count, a resource that refuses GET with 405 is asked once more
+ * with an empty JSON POST, and at most fourteen requests are made.
+ */
+export async function probeX402Discovery(domain: string, overrides: CrawlOptions = {}, named: string[] = []): Promise<{ success: boolean; error?: string; transient?: boolean }> {
+  // Evidence must come from the listed host itself, not from wherever it redirects.
+  const options: CrawlOptions = { sameHostRedirect: true, accept402: true, ...overrides };
   let transient = false;
-  for (const path of paths) {
+  const challenged = async (path: string): Promise<boolean> => {
     let answer = await fetchPublicJson(domain, path, options);
     // Many paid endpoints take POST only; ask the way an x402 client's unpaid first request does.
     if (answer.error === "HTTP 405") answer = await fetchPublicJson(domain, path, { ...options, emptyPost: true });
-    if (isX402Challenge(answer)) return { success: true };
     transient ||= isTransientFetchError(answer.error);
+    return isX402Challenge(answer);
+  };
+  if (isX402Challenge(await fetchPublicJson(domain, "/", options))) return { success: true };
+  const tried = named.slice(0, 3);
+  for (const path of tried) if (await challenged(path)) return { success: true };
+  // Discovery files list every resource, so they run larger than manifests.
+  const response = await fetchPublicJson(domain, "/.well-known/x402", { maxBytes: 5_000_000, anyContentType: true, ...options });
+  // Some services answer every path, this one included, with the challenge itself.
+  if (isX402Challenge(response)) return { success: true };
+  if (!response.success || response.status === 402) {
+    const error = response.error ?? "HTTP 402";
+    return { success: false, error, transient: transient || isTransientFetchError(error) };
   }
+
+  const paths = pathsOnHost(response.body ?? "", domain);
+  if (!paths.length) return { success: false, error: "no_listed_resource", ...(transient ? { transient } : {}) };
+  for (const path of paths) if (!tried.includes(path) && await challenged(path)) return { success: true };
   return { success: false, error: "no_x402_challenge", transient };
 }

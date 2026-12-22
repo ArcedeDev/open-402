@@ -16,6 +16,7 @@ import {
   buildManifestClaims,
   buildVerificationStats,
   buildWatcherClaims,
+  declaredNetworks,
   isValidEvmAddress,
   isVerifierSupported,
   materializeEntryVerification,
@@ -254,23 +255,16 @@ function extractEntry(
   if (payments && typeof payments === "object") {
     protocols.push(...Object.keys(payments).filter((k) => KNOWN_PROTOCOLS.has(k.toLowerCase())));
     for (const config of Object.values(payments)) {
-      if (config && typeof config === "object" && Array.isArray((config as Record<string, unknown>).networks)) {
-        for (const n of (config as Record<string, unknown>).networks as Record<string, unknown>[]) {
-          if (!n || typeof n !== "object" || Array.isArray(n)) continue;
-          if (typeof n.network === "string") networks.push(n.network);
-          if (typeof n.asset === "string") assets.push(n.asset);
-        }
+      for (const n of declaredNetworks(config)) {
+        if (typeof n.network === "string") networks.push(n.network);
+        if (typeof n.asset === "string") assets.push(n.asset);
       }
     }
   } else if (manifest.x402 && typeof manifest.x402 === "object" && (manifest.x402 as Record<string, unknown>).supported) {
     protocols.push("x402");
-    const x402 = manifest.x402 as Record<string, unknown>;
-    if (Array.isArray(x402.networks)) {
-      for (const n of x402.networks as Record<string, unknown>[]) {
-        if (!n || typeof n !== "object" || Array.isArray(n)) continue;
-        if (typeof n.network === "string") networks.push(n.network);
-        if (typeof n.asset === "string") assets.push(n.asset);
-      }
+    for (const n of declaredNetworks(manifest.x402)) {
+      if (typeof n.network === "string") networks.push(n.network);
+      if (typeof n.asset === "string") assets.push(n.asset);
     }
   }
 
