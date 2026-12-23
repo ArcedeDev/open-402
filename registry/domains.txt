@@ -21158,7 +21158,7 @@ seenly-kit-finder.vercel.app | unclaimed | onchain-x402 | 2026-12-05
 seo-titles.agentexchange.work | unclaimed | onchain-x402 | 2026-12-05
 sigcheckbase.pythonanywhere.com | unclaimed | onchain-x402 | 2026-12-05
 signal.halowerk.com | unclaimed | onchain-x402 | 2026-12-05
-sipiteno.com | unclaimed | onchain-x402 | 2026-12-05
+sipiteno.com | verified | submit | 2026-12-23
 sitepulse-audit-x402.srbrkirill.workers.dev | unclaimed | onchain-x402 | 2026-12-05
 slate-quill-award-evidence.run402.com | unclaimed | onchain-x402 | 2026-12-05
 slf-mcp-x402.slfguardiann.workers.dev | unclaimed | onchain-x402 | 2026-12-05
