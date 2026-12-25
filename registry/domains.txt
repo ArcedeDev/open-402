@@ -1,6 +1,6 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 34704
+# Total domains: 34709
 # Total endpoints: 16672
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
@@ -34793,3 +34793,7 @@ wiki402.wide-yamamomo.workers.dev | unclaimed | onchain-x402 | 2026-12-22
 keebs.agentindex.world | verified | submit | 2026-12-23
 api.northwestwa.com | unclaimed | self | 2026-12-23
 api-production-3542e238.up.railway.app | verified | submit | 2026-12-25
+www.baywick.co.uk | unclaimed | self | 2026-12-25
+global-x402.vimplement.no | unclaimed | self | 2026-12-25
+nordic-x402.vimplement.no | unclaimed | self | 2026-12-25
+vimplement-tools.pages.dev | unclaimed | self | 2026-12-25
