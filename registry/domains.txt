@@ -34799,3 +34799,4 @@ nordic-x402.vimplement.no | unclaimed | self | 2026-12-25
 vimplement-tools.pages.dev | unclaimed | self | 2026-12-25
 pagefetch-api.kasegi-5h.workers.dev | unclaimed | self | 2026-12-25
 registryhound.com | verified | self | 2026-12-25
+cyberpunks.io | verified | submit | 2026-12-26
