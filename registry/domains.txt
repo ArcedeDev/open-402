@@ -32330,7 +32330,7 @@ urlmeta402.unexpected-sulfur.workers.dev | unclaimed | onchain-x402 | 2026-12-20
 vgyke-104-29-192-134.free.pinggy.net | unclaimed | onchain-x402 | 2026-12-20
 voipd-2a04-4e41-14-c7a--5fc5-c7a.free.pinggy.net | unclaimed | onchain-x402 | 2026-12-20
 walletchan-x402-test-production.up.railway.app | unclaimed | onchain-x402 | 2026-12-20
-watchtower-agents.run402.com | unclaimed | onchain-x402 | 2026-12-20
+watchtower-agents.run402.com | verified | onchain-x402 | 2026-12-20
 weather402.animated-frame.workers.dev | unclaimed | onchain-x402 | 2026-12-20
 weather402.awake-deerstalker-627.workers.dev | unclaimed | onchain-x402 | 2026-12-20
 weather402.bird-jacket.workers.dev | unclaimed | onchain-x402 | 2026-12-20
