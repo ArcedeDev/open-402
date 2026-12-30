@@ -33993,7 +33993,7 @@ contactcheck402.sunset-stitch-78e.workers.dev | unclaimed | onchain-x402 | 2026-
 contactcheck402.therapeutic-bongo.workers.dev | unclaimed | onchain-x402 | 2026-12-22
 contactcheck402.traveling-game.workers.dev | unclaimed | onchain-x402 | 2026-12-22
 contactcheck402.vine-plier.workers.dev | unclaimed | onchain-x402 | 2026-12-22
-conzetian.xinfinitearchitectx.workers.dev | unclaimed | onchain-x402 | 2026-12-22
+conzetian.xinfinitearchitectx.workers.dev | verified | onchain-x402 | 2026-12-22
 cpi.195-133-79-83.nip.io | unclaimed | onchain-x402 | 2026-12-22
 crontools402.absorbing-wineberry.workers.dev | unclaimed | onchain-x402 | 2026-12-22
 crontools402.aeolian-scribe-bfd.workers.dev | unclaimed | onchain-x402 | 2026-12-22
