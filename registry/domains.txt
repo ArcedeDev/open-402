@@ -1,6 +1,6 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 34713
+# Total domains: 34718
 # Total endpoints: 16672
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
@@ -34801,3 +34801,8 @@ pagefetch-api.kasegi-5h.workers.dev | unclaimed | self | 2026-12-25
 registryhound.com | verified | self | 2026-12-25
 swaprail.aiutino-sfida.workers.dev | unclaimed | self | 2026-12-26
 cyberpunks.io | verified | submit | 2026-12-26
+bounty-monitor-production-69fafbab.up.railway.app | unclaimed | submit | 2026-12-24
+notes.northernaut-ai.com | verified | self | 2026-12-28
+raiseradar.northernaut-ai.com | unclaimed | self | 2026-12-28
+tenderwire.northernaut-ai.com | unclaimed | self | 2026-12-28
+drawwire.northernaut-ai.com | unclaimed | self | 2026-12-28
