@@ -28,7 +28,7 @@ concurrency:
 jobs:
   crawl:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -58,6 +58,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.DIRECTORY_GITHUB_TOKEN }}
           GITHUB_REPO: ArcedeDev/open-402
           CONCURRENCY: '50'
+          # Node resolves DNS on this pool (default 4). Slow lookups would otherwise stall all 50 crawls and
+          # be recorded as timeouts.
+          UV_THREADPOOL_SIZE: '64'
           MAX_ONCHAIN_ADDRESSES_PER_RUN: '5'
           # Finish candidates sequentially within the shared RPC budget.
           ONCHAIN_CONCURRENCY: '1'
