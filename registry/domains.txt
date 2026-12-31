@@ -1,6 +1,6 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 34718
+# Total domains: 34719
 # Total endpoints: 16672
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
@@ -19178,7 +19178,7 @@ jlhah-37-255-229-96.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-11-18
 jobs.sevenfourone.studio | unclaimed | onchain-x402 | 2026-11-18
 kmsaz-186-247-172-238.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-11-18
 launchpicks-al6bxcngia-ue.a.run.app | unclaimed | onchain-x402 | 2026-11-18
-lgda-music.fly.dev | unclaimed | onchain-x402 | 2026-11-18
+lgda-music.fly.dev | verified | onchain-x402 | 2026-11-18
 live-booth-overseas-burst.trycloudflare.com | unclaimed | onchain-x402 | 2026-11-18
 lqcca-37-255-229-96.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-11-18
 lqvlu-37-255-229-96.run.pinggy-free.link | unclaimed | onchain-x402 | 2026-11-18
@@ -34806,3 +34806,4 @@ notes.northernaut-ai.com | verified | self | 2026-12-28
 raiseradar.northernaut-ai.com | unclaimed | self | 2026-12-28
 tenderwire.northernaut-ai.com | unclaimed | self | 2026-12-28
 drawwire.northernaut-ai.com | unclaimed | self | 2026-12-28
+rug-guard.wyu84960.workers.dev | unclaimed | self | 2026-12-28
