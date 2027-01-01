@@ -34808,3 +34808,4 @@ tenderwire.northernaut-ai.com | unclaimed | self | 2026-12-28
 drawwire.northernaut-ai.com | unclaimed | self | 2026-12-28
 rug-guard.wyu84960.workers.dev | unclaimed | self | 2026-12-28
 gabbar-x402-audit-api-production.up.railway.app | verified | submit | 2026-12-31
+a2a.thetribunl.com | verified | self | 2027-01-01
