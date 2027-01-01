@@ -1,6 +1,6 @@
 # Open 402 Directory — Registry of known domains
 # Format: domain | status | source | added_date
-# Total domains: 34719
+# Total domains: 34721
 # Total endpoints: 16672
 contract-lens-nano.dev-romanv.chatgpt.site | unclaimed | self | 2026-09-20
 agentinternetruntime.com | verified | self | 2026-03-23
@@ -26281,7 +26281,7 @@ x402.ratingplay.cc | unclaimed | onchain-x402 | 2026-12-14
 a19812abac0319.app.lhr.life | unclaimed | onchain-x402 | 2026-12-15
 a2859f0e3b128f.app.lhr.life | unclaimed | onchain-x402 | 2026-12-15
 a2a.kaeloracle.xyz | unclaimed | onchain-x402 | 2026-12-15
-a2a.thetribunl.com | unclaimed | onchain-x402 | 2026-12-15
+a2a.thetribunl.com | verified | onchain-x402 | 2026-12-15
 a2e93f0af83465.app.lhr.life | unclaimed | onchain-x402 | 2026-12-15
 a40485ffab9e83.app.lhr.life | unclaimed | onchain-x402 | 2026-12-15
 a47f32214f8f75.app.lhr.life | unclaimed | onchain-x402 | 2026-12-15
@@ -34808,3 +34808,4 @@ tenderwire.northernaut-ai.com | unclaimed | self | 2026-12-28
 drawwire.northernaut-ai.com | unclaimed | self | 2026-12-28
 rug-guard.wyu84960.workers.dev | unclaimed | self | 2026-12-28
 gabbar-x402-audit-api-production.up.railway.app | verified | submit | 2026-12-31
+pay.quorumsealgroup.com | unclaimed | self | 2027-01-01
